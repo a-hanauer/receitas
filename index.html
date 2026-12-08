@@ -1255,6 +1255,10 @@ I('suco_uva','Suco de uva integral','mer','ml',{hint:'garrafa = 1 litro'});
 I('vinho_branco','Vinho branco seco','mer','ml');
 I('chia','Chia','mer','g',{sp:10});
 I('mel','Mel','mer','g',{sp:20});
+I('fermento_biologico','Fermento biológico seco','mer','g',{sp:10, hint:'sachê = 10 g'});
+I('frutas_cristalizadas','Frutas cristalizadas','mer','g',{hint:'pacote = 200 g'});
+I('uvas_passas','Uvas-passas','mer','g',{hint:'pacote = 100 g'});
+I('raspas_laranja','Raspas de laranja','hort','un',{s:'laranjas', s1:'laranja', track:false, noBuy:true});
 I('curry','Curry em pó','tem','cc',{track:false});
 I('paprica','Páprica defumada','tem','cc',{track:false});
 I('cominho','Cominho','tem','cc',{track:false});
@@ -1314,7 +1318,7 @@ const NUT = {
   polvilho_azedo:[.3,87], goma:[0,55], flocao:[7,79], aveia:[14,66], fuba:[7,79], choc:[7,70], meio:[5,55], coco:[5,20],
   lcoco:[1.5,3], granulado:[4,70], goiabada:[.3,75], maracuja:[1,13], amendoim:[27,20], amido:[.3,88], maionese:[1,4],
   pao_forma:[10,49,25], pao_hamb:[9,50,60], atum:[26,0], grao:[8,27], lentilha:[23,60], tahine:[17,21], capeletti:[12,55],
-  sagu:[.5,86], suco_uva:[.2,15], vinho_branco:[.1,2.6], chia:[17,42], mel:[.4,82], batata_doce:[1.3,20], abacate:[1.5,2], espinafre:[2.9,3.6], cogumelo:[3,3], repolho:[1.3,5], manjericao:[3,3], frutas_vermelhas:[1,10], pinhao:[3,44],
+  sagu:[.5,86], suco_uva:[.2,15], vinho_branco:[.1,2.6], chia:[17,42], mel:[.4,82], fermento_biologico:[40,40], frutas_cristalizadas:[.5,80], uvas_passas:[2.5,75], raspas_laranja:[1.5,25,5], batata_doce:[1.3,20], abacate:[1.5,2], espinafre:[2.9,3.6], cogumelo:[3,3], repolho:[1.3,5], manjericao:[3,3], frutas_vermelhas:[1,10], pinhao:[3,44],
   ricota:[11,3], pao_fermentacao:[9,50,50], tortilla:[8,50,40], cuscuz_marroquino:[13,72], arboreo:[7,79], macarrao_integral:[13,65], macarrao_yakisoba:[11,70],
   castanha:[18,30], nozes:[15,14], gergelim:[18,12], pasta_amendoim:[25,20], cacau:[20,40], dende:[0,0], coentro:[2,4],
   quinoa:[14,64], feta:[14,4], queijo_coalho:[23,2], alho_poro:[1.5,14], quiabo:[2,6], manga:[.5,15], pessego:[.9,10], tomate_cereja:[1,4],
@@ -1332,7 +1336,8 @@ const FAT = {cenoura:.2, banana:.3, laranja:.1, limoes:.1, maca:.2, aipim:.3, mi
   pao_hamb:5, atum:5, grao:2.6, lentilha:1, tahine:54, capeletti:8, chia:31, mostarda:4, oleo:100, azeite:100, batata_doce:.1, abacate:8, espinafre:.4,
   cogumelo:.3, repolho:.1, manjericao:.6, frutas_vermelhas:.3, pinhao:1.3, ricota:8, pao_fermentacao:1.5, tortilla:7, cuscuz_marroquino:1, arboreo:.6,
   macarrao_integral:2.5, macarrao_yakisoba:1.5, castanha:46, nozes:65, gergelim:50, pasta_amendoim:50, cacau:12, dende:100, coentro:.5, quinoa:6, feta:21,
-  queijo_coalho:22, alho_poro:.3, quiabo:.2, manga:.3, pessego:.1, tomate_cereja:.3, carne_sol:12, feijao_corda:2, arroz_integral:2.5, grao_seco:6};
+  queijo_coalho:22, alho_poro:.3, quiabo:.2, manga:.3, pessego:.1, tomate_cereja:.3, carne_sol:12, feijao_corda:2, arroz_integral:2.5, grao_seco:6,
+  fermento_biologico:5, frutas_cristalizadas:.1, uvas_passas:.5, raspas_laranja:.2};
 const CAKE_SLICES = 15; // forma de referência 20×30 cm
 
 /* Estimativa por porção da receita base. null para bolos (escala por forma). */
@@ -1452,6 +1457,31 @@ R({id:'pao-de-queijo', cat:'cafe', meals:['cafe','lanche'], name:'Pão de queijo
     {t:'Modele', d:'Com as mãos untadas, faça bolinhas de 3 cm e arrume numa assadeira untada, com 3 cm entre elas.'}],
   done:'Está pronto quando dourar por baixo e ficar firme por fora.',
   tips:['Para congelar, congele as bolinhas cruas numa assadeira e depois guarde em saco. Asse direto do congelador, com 10 minutos a mais.','Queijo meia cura dá o sabor clássico. Parmesão deixa mais salgado e seco.']});
+
+R({id:'panetone-chocolate-frutas', cat:'bolos', meals:['cafe','lanche'], kinds:['lan','sob'], name:'Panetone de chocolate com frutas cristalizadas', desc:'Fermentação longa, frutas cristalizadas, uvas-passas e gotas de chocolate. Rende 3 panetones de 500 g.', serves:18, time:1440,
+  oven:{temp:180, bake:[35,45], pre:8},
+  ing:[
+    ['farinha',150,null,'para a esponja','farinha_esp'],['leite',100,'ml','morno, para a esponja','leite_esp'],
+    ['fermento_biologico',10,null,'1 sachê'],['acucar',10,null,'para a esponja','acucar_esp'],
+    ['farinha',350,null,'de preferência para pães','farinha_massa'],['leite',100,'ml','morno, para a massa','leite_massa'],
+    ['acucar',90],['ovos',3,null,'em temperatura ambiente'],['manteiga',120,null,'em temperatura ambiente, em cubos'],
+    ['mel',20,null,'?de sabor suave'],['baunilha',1,'cc'],['raspas_laranja',1,null,'?'],['sal',1,'cc'],
+    ['frutas_cristalizadas',180,null,'em cubos de 1 cm'],['uvas_passas',80,null,'?a gosto'],['meio',150,null,'em gotas ou picado']],
+  steps:[
+    {t:'Esponja', d:'Misture {farinha_esp}, {leite_esp}, {fermento_biologico} e {acucar_esp} numa tigela grande. Cubra e deixe na geladeira de um dia para o outro, até borbulhar e dobrar de volume. Em temperatura ambiente, 2 horas bastam.', timer:43200},
+    {t:'Hidrate as frutas', d:'Pique {frutas_cristalizadas} em cubos de 1 cm, junte {uvas_passas} e cubra com água morna. Deixe 20 minutos, escorra e seque bem com papel-toalha. Fruta molhada afunda e deixa o miolo pesado.', timer:1200},
+    {t:'Massa', d:'Bata {ovos} com {acucar}, {mel}, {baunilha} e as raspas de {raspas_laranja}. Junte a esponja, {farinha_massa}, {leite_massa} e {sal} e misture até formar uma massa. Sove na bancada ou na batedeira com gancho por 10 a 15 minutos, até ficar lisa. Junte {manteiga} aos poucos, sovando até incorporar: a massa fica elástica e ainda um pouco grudenta.', timer:1200},
+    {t:'Frutas e chocolate', d:'Incorpore as frutas escorridas e {meio} com as mãos untadas, só até distribuir. Não sove demais, para não machucar as frutas.'},
+    {t:'Primeira fermentação', d:'Cubra a tigela e deixe crescer até dobrar de volume. A massa de panetone é lenta: 2 a 3 horas em lugar morno. Para mais sabor, deixe 12 horas na geladeira e tire 1 hora antes de modelar.', timer:7200},
+    {t:'Modele', d:'Divida a massa em 3 partes de cerca de 500 g. Boleie cada uma com as mãos untadas e coloque nas forminhas de papel de 500 g, com a emenda para baixo. Sem forminha, use forma alta forrada com papel-manteiga, enchendo só até a metade.'},
+    {t:'Segunda fermentação', d:'Cubra sem apertar e deixe crescer até a massa chegar a 2 cm da borda, cerca de 2 a 3 horas. Se a cozinha estiver fria, use o forno desligado com a luz acesa.', timer:9000},
+    {t:'Prepare para assar', d:'Com uma tesoura ou lâmina molhada, faça uma cruz rasa no topo de cada panetone. Isso ajuda a massa a abrir por igual no forno.'}],
+  done:'Está pronto quando estiver bem dourado e firme; o palito no centro sai sem massa crua e o miolo marca 93 a 95 °C.',
+  after:[
+    {t:'Vire para esfriar', d:'Espete dois palitos longos de churrasco atravessando a base da forminha e apoie as pontas entre duas panelas altas, de cabeça para baixo. O panetone precisa esfriar assim para não afundar no centro.', timer:10800},
+    {t:'Guarde', d:'Depois de frio por completo, embale em saco ou filme. No dia seguinte fica mais macio. Dura 5 dias fora da geladeira; fatias congelam bem.'},
+    {t:'Sirva', d:'Corte em fatias grossas, com faca de serra, e sirva com café ou um pouco de manteiga.'}],
+  tips:['A receita usa fermento biológico seco e fermentação longa no lugar do lievito madre italiano: é a versão caseira que funciona na cozinha brasileira.','Farinha para pães, com mais proteína, deixa a massa mais firme e o miolo mais alto. Farinha comum também funciona, mas a massa fica mais mole.','Fermento biológico seco: 10 g é 1 sachê. Se usar fresco, use 30 g.','Tradicionalmente as frutas são hidratadas em rum. Aqui, água morna resolve; se quiser, troque metade da água por cachaça.','Massa de panetone é grudenta de propósito. Unte as mãos e a bancada; farinha extra deixa o miolo seco.','Chocolate meio amargo em gotas ou picado segura melhor o formato. Ao leite derrete demais e adoça.','Para o panetone clássico, sem chocolate, troque o chocolate por mais 100 g de frutas cristalizadas e 50 g de uvas-passas.','Para o de chocolate puro, troque as frutas cristalizadas por mais 100 g de chocolate meio amargo e deixe as uvas-passas de fora.','Esfriar de cabeça para baixo é o que mantém o miolo alto. Sem palitos, deixe esfriar deitado numa grade, virando a cada 30 minutos.','No dia seguinte o panetone está no ponto: guarde em saco fechado e aqueça 5 minutos no forno baixo antes de servir.']});
 
 /* ---------- Básicos ---------- */
 /* ---------- Carne ---------- */
@@ -3450,6 +3480,22 @@ const pdq = (x, y, s=1) => G(x,y,0,s,`<path d="M-7.500 1.500c-.3-4.800 3-8.500 7
 N['pao-de-queijo'] = `${plate(46,28)}${pdq(17,37,1.100)}${pdq(47,37.500,1.100)}${pdq(32,31,1.150)}${pdq(24.500,44,1.200)}
 ${G(41,45.500,0,1.200,`<path d="M-7.500 1.500c-.3-4.800 3-8.500 7.500-8.500s7.800 3.700 7.500 8.500c-.2 2.800-3.400 4.500-7.500 4.500s-7.300-1.700-7.500-4.500Z" fill="#C98A2E"/><path d="M-7.500 .3c-.3-4.600 3-8 7.500-8s7.800 3.400 7.500 8c-.2 2.700-3.400 4.300-7.500 4.300s-7.300-1.600-7.500-4.300Z" fill="#EDB84A"/><ellipse cx="0" cy="-.5" rx="5.600" ry="4.600" fill="#FBF1CF"/>${dots([[-2,-2],[1.500,0],[-1,1.500],[3,-2.500],[-3.500,.5]],'#E9D9A8',1.100)}`)}`;
 
+/* Panetone: massa alta, forminha de papel, frutas cristalizadas e chocolate */
+N['panetone-chocolate-frutas'] = `${gsh(21,58)}
+<path d="M14 44C12.4 31.5 18.5 15 32 15s19.6 16.5 18 29Z" fill="#D99A46"/>
+<path d="M32 15c4.6 0 8.4 4.2 10.9 10.2 2.4 5.8 3.1 12.5 2.6 18.8H32Z" fill="#C48438" opacity=".38"/>
+<path d="M22.5 22c-2.6 3.8-4 8.6-4.3 13.4" stroke="#F3CE82" stroke-width="2" stroke-linecap="round" fill="none"/>
+<path d="M26 18.5c3.2 2.4 8.8 2.4 12 0" stroke="#F6D99C" stroke-width="1.2" stroke-linecap="round" fill="none" opacity=".8"/>
+<path d="M32 17.5v8M25.5 22.5c4.3 1.4 8.7 1.4 13 0" stroke="#B07138" stroke-width="1" stroke-linecap="round" fill="none" opacity=".45"/>
+<path d="M14 44h36l-4.4 13.4a4 4 0 0 1-3.9 2.9H22.3a4 4 0 0 1-3.9-2.9Z" fill="#C98A4B"/>
+<path d="M46 44l-3.8 13.4a4 4 0 0 1-3.9 2.9h4.6a4 4 0 0 0 3.9-2.9L50 44Z" fill="#A96B32"/>
+<path d="M13 44h38" stroke="#E3A862" stroke-width="3" stroke-linecap="round"/>
+<path d="M20 47l-2 10M27 47l-1 13M34 47v13M41 47l1 12M47 47l2 10" stroke="#A96B32" stroke-width="1" stroke-linecap="round" opacity=".45"/>
+${chunk(22,33,.75,'#F08A24','#D2701A','#F7B25A',-20)}${chunk(37,27,.7,'#9DBF3B','#7A9B2A','#C6DA7A',15)}${chunk(43,36,.75,'#C8371F','#9E2A16','#F08A7A',-10)}${chunk(29,39,.65,'#F2C230','#D9A21E','#FBE08A',25)}${chunk(34,34,.6,'#E07B2E','#B85E1E','#F3A66A',40)}
+${cube(26,25.5,.65,'#5A3220','#3A1E12',10)}${cube(40,31,.7,'#5A3220','#3A1E12',-20)}${cube(20,39,.6,'#5A3220','#3A1E12',30)}${cube(33,22.5,.55,'#5A3220','#3A1E12',-10)}${cube(46,40,.6,'#5A3220','#3A1E12',15)}
+${dots([[24,30],[31,27],[38,33],[41,24],[27,36],[44,32],[18,34],[35,40]],'#FBF6E8',.55)}
+<path d="M17 43.5c1-1.2 2.6-1.8 4.2-1.8M43 41.7c1.6 0 3.2.6 4.2 1.8" stroke="#B07138" stroke-width=".9" stroke-linecap="round" fill="none" opacity=".5"/>`;
+
 const banS = (x, y, s=1) => G(x,y,0,s,`<ellipse cx="0" cy=".7" rx="3.300" ry="2.100" fill="#D9B94A"/><ellipse cx="0" cy="0" rx="3.300" ry="2.100" fill="#FBEFB4"/><ellipse cx="0" cy="0" rx="1.500" ry=".8" fill="#F3DE8A"/>${dots([[-.5,-.2],[.5,.2]],'#B8963A',.25)}`);
 N['panqueca-banana'] = `${plate(48,28)}${stack(4,'#E9B24A','#C98A2E','#F6D27E',45.500)}
 <path d="M17 31.500c3 1 5 3 5.500 6 .3 2-1 3.500-2.300 3.200-1.200-.3-1.200-2-1-3.500.2-1.800-.8-2.500-2-2.800ZM45.500 32.500c-1.500 1.500-1.200 4-.5 6 .5 1.500 2 1.800 2.600.6.6-1.200.2-2.800.4-4.600Z" fill="#E0962A"/>
@@ -3703,7 +3749,7 @@ function pid(i, top){
   return v && CAT[v] && !CAT[v].skip ? v : null;
 }
 const DETECT = [[/leite condensado/,'lc'],[/leite de coco/,'lcoco'],[/creme de leite|\bnata\b/,'creme'],[/coco ralado|^coco\b/,'coco'],[/a[çc][úu]car mascavo/,'mascavo'],[/a[çc][úu]car de confeiteiro/,'conf'],
-  [/a[çc][úu]car/,'acucar'],[/fub[áa]/,'fuba'],[/flocão|flocao/,'flocao'],[/farinha de mandioca/,'farinha_mandioca'],[/farinha de rosca/,'farinha_rosca'],[/farinha de trigo|^farinha/,'farinha'],[/fermento/,'fermento'],
+  [/a[çc][úu]car/,'acucar'],[/fub[áa]/,'fuba'],[/flocão|flocao/,'flocao'],[/farinha de mandioca/,'farinha_mandioca'],[/farinha de rosca/,'farinha_rosca'],[/farinha de trigo|^farinha/,'farinha'],[/fermento biol[óo]gico|fermento seco|levedura/,'fermento_biologico'],[/fermento/,'fermento'],[/frutas cristalizadas/,'frutas_cristalizadas'],[/uvas?[- ]passas?/,'uvas_passas'],[/raspas de laranja|casca de laranja/,'raspas_laranja'],
   [/\bovos?\b/,'ovos'],[/[óo]leo/,'oleo'],[/azeite/,'azeite'],[/manteiga|margarina/,'manteiga'],[/iogurte/,'iogurte'],[/requeij/,'requeijao'],[/parmes/,'parmesao'],[/mu[çc]arela|mussarela|queijo/,'queijo'],[/presunto/,'presunto'],
   [/^leite|leite integral|leite desnatado|leite semi/,'leite'],[/cenoura/,'cenoura'],[/banana/,'banana'],[/laranja/,'laranja'],[/lim[ãa]o|lim[õo]es/,'limoes'],[/ma[çc][ãa]s?\b/,'maca'],[/aipim|mandioca|macaxeira/,'aipim'],
   [/milho/,'milho'],[/cebola/,'cebola'],[/\balho\b/,'alho'],[/tomate/,'tomate'],[/batata palha/,'batata_palha'],[/batata/,'batata'],[/ab[óo]bora/,'abobora'],[/abobrinha/,'abobrinha'],[/piment[ãa]o/,'pimentao'],
@@ -3740,7 +3786,11 @@ const SUBS = {
   laranja: {txt:()=>`Bergamota ou mexerica, mesmo peso. Tire as sementes e a parte branca do centro.`},
   goiabada:{txt:()=>`Geleia de frutas vermelhas, mesmo peso, sem a água.`},
   minas:   {txt:()=>`Parmesão no mesmo peso. Fica mais salgado e seco.`},
-  carne_tiras:{txt:()=>`Patinho ou contrafilé em tiras.`}
+  carne_tiras:{txt:()=>`Patinho ou contrafilé em tiras.`},
+  frutas_cristalizadas:{txt:q=>`Use ${q} g de uvas-passas, frutas secas picadas ou mais chocolate.`},
+  uvas_passas:{txt:()=>`Deixe de fora ou troque por mais frutas cristalizadas, mesmo peso.`},
+  fermento_biologico:{txt:q=>`Fermento biológico fresco: use ${nf(roundQ(q*3))} g (o triplo).`},
+  raspas_laranja:{txt:()=>`Raspas de limão, tangerina ou bergamota.`}
 };
 
 /* =========================================================
