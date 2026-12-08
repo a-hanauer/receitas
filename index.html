@@ -1458,30 +1458,64 @@ R({id:'pao-de-queijo', cat:'cafe', meals:['cafe','lanche'], name:'Pão de queijo
   done:'Está pronto quando dourar por baixo e ficar firme por fora.',
   tips:['Para congelar, congele as bolinhas cruas numa assadeira e depois guarde em saco. Asse direto do congelador, com 10 minutos a mais.','Queijo meia cura dá o sabor clássico. Parmesão deixa mais salgado e seco.']});
 
-R({id:'panetone-chocolate-frutas', cat:'bolos', meals:['cafe','lanche'], kinds:['lan','sob'], name:'Panetone de chocolate com frutas cristalizadas', desc:'Fermentação longa, frutas cristalizadas, uvas-passas e gotas de chocolate. Rende 3 panetones de 500 g.', serves:18, time:1440,
-  oven:{temp:180, bake:[35,45], pre:8},
-  ing:[
-    ['farinha',150,null,'para a esponja','farinha_esp'],['leite',100,'ml','morno, para a esponja','leite_esp'],
-    ['fermento_biologico',10,null,'1 sachê'],['acucar',10,null,'para a esponja','acucar_esp'],
-    ['farinha',350,null,'de preferência para pães','farinha_massa'],['leite',100,'ml','morno, para a massa','leite_massa'],
-    ['acucar',90],['ovos',3,null,'em temperatura ambiente'],['manteiga',120,null,'em temperatura ambiente, em cubos'],
-    ['mel',20,null,'?de sabor suave'],['baunilha',1,'cc'],['raspas_laranja',1,null,'?'],['sal',1,'cc'],
-    ['frutas_cristalizadas',180,null,'em cubos de 1 cm'],['uvas_passas',80,null,'?a gosto'],['meio',150,null,'em gotas ou picado']],
-  steps:[
-    {t:'Esponja', d:'Misture {farinha_esp}, {leite_esp}, {fermento_biologico} e {acucar_esp} numa tigela grande. Cubra e deixe na geladeira de um dia para o outro, até borbulhar e dobrar de volume. Em temperatura ambiente, 2 horas bastam.', timer:43200},
-    {t:'Hidrate as frutas', d:'Pique {frutas_cristalizadas} em cubos de 1 cm, junte {uvas_passas} e cubra com água morna. Deixe 20 minutos, escorra e seque bem com papel-toalha. Fruta molhada afunda e deixa o miolo pesado.', timer:1200},
-    {t:'Massa', d:'Bata {ovos} com {acucar}, {mel}, {baunilha} e as raspas de {raspas_laranja}. Junte a esponja, {farinha_massa}, {leite_massa} e {sal} e misture até formar uma massa. Sove na bancada ou na batedeira com gancho por 10 a 15 minutos, até ficar lisa. Junte {manteiga} aos poucos, sovando até incorporar: a massa fica elástica e ainda um pouco grudenta.', timer:1200},
-    {t:'Frutas e chocolate', d:'Incorpore as frutas escorridas e {meio} com as mãos untadas, só até distribuir. Não sove demais, para não machucar as frutas.'},
-    {t:'Primeira fermentação', d:'Cubra a tigela e deixe crescer até dobrar de volume. A massa de panetone é lenta: 2 a 3 horas em lugar morno. Para mais sabor, deixe 12 horas na geladeira e tire 1 hora antes de modelar.', timer:7200},
-    {t:'Modele', d:'Divida a massa em 3 partes de cerca de 500 g. Boleie cada uma com as mãos untadas e coloque nas forminhas de papel de 500 g, com a emenda para baixo. Sem forminha, use forma alta forrada com papel-manteiga, enchendo só até a metade.'},
-    {t:'Segunda fermentação', d:'Cubra sem apertar e deixe crescer até a massa chegar a 2 cm da borda, cerca de 2 a 3 horas. Se a cozinha estiver fria, use o forno desligado com a luz acesa.', timer:9000},
-    {t:'Prepare para assar', d:'Com uma tesoura ou lâmina molhada, faça uma cruz rasa no topo de cada panetone. Isso ajuda a massa a abrir por igual no forno.'}],
-  done:'Está pronto quando estiver bem dourado e firme; o palito no centro sai sem massa crua e o miolo marca 93 a 95 °C.',
-  after:[
-    {t:'Vire para esfriar', d:'Espete dois palitos longos de churrasco atravessando a base da forminha e apoie as pontas entre duas panelas altas, de cabeça para baixo. O panetone precisa esfriar assim para não afundar no centro.', timer:10800},
-    {t:'Guarde', d:'Depois de frio por completo, embale em saco ou filme. No dia seguinte fica mais macio. Dura 5 dias fora da geladeira; fatias congelam bem.'},
-    {t:'Sirva', d:'Corte em fatias grossas, com faca de serra, e sirva com café ou um pouco de manteiga.'}],
-  tips:['A receita usa fermento biológico seco e fermentação longa no lugar do lievito madre italiano: é a versão caseira que funciona na cozinha brasileira.','Farinha para pães, com mais proteína, deixa a massa mais firme e o miolo mais alto. Farinha comum também funciona, mas a massa fica mais mole.','Fermento biológico seco: 10 g é 1 sachê. Se usar fresco, use 30 g.','Tradicionalmente as frutas são hidratadas em rum. Aqui, água morna resolve; se quiser, troque metade da água por cachaça.','Massa de panetone é grudenta de propósito. Unte as mãos e a bancada; farinha extra deixa o miolo seco.','Chocolate meio amargo em gotas ou picado segura melhor o formato. Ao leite derrete demais e adoça.','Para o panetone clássico, sem chocolate, troque o chocolate por mais 100 g de frutas cristalizadas e 50 g de uvas-passas.','Para o de chocolate puro, troque as frutas cristalizadas por mais 100 g de chocolate meio amargo e deixe as uvas-passas de fora.','Esfriar de cabeça para baixo é o que mantém o miolo alto. Sem palitos, deixe esfriar deitado numa grade, virando a cada 30 minutos.','No dia seguinte o panetone está no ponto: guarde em saco fechado e aqueça 5 minutos no forno baixo antes de servir.']});
+/* Panetone: uma massa, dois recheios */
+const PANETONE_BASE_ING = [
+  ['farinha',150,null,'para a esponja','farinha_esp'],['leite',100,'ml','morno, para a esponja','leite_esp'],
+  ['fermento_biologico',10,null,'1 sachê'],['acucar',10,null,'para a esponja','acucar_esp'],
+  ['farinha',350,null,'de preferência para pães','farinha_massa'],['leite',100,'ml','morno, para a massa','leite_massa'],
+  ['acucar',90],['ovos',3,null,'em temperatura ambiente'],['manteiga',120,null,'em temperatura ambiente, em cubos'],
+  ['mel',20,null,'?de sabor suave'],['baunilha',1,'cc'],['raspas_laranja',1,null,'?'],['sal',1,'cc']
+];
+const PANETONE_BASE_TIPS = [
+  'A receita usa fermento biológico seco e fermentação longa no lugar do lievito madre italiano: é a versão caseira que funciona na cozinha brasileira.',
+  'Farinha para pães, com mais proteína, deixa a massa mais firme e o miolo mais alto. Farinha comum também funciona, mas a massa fica mais mole.',
+  'Fermento biológico seco: 10 g é 1 sachê. Se usar fresco, use 30 g.',
+  'Massa de panetone é grudenta de propósito. Unte as mãos e a bancada; farinha extra deixa o miolo seco.',
+  'Esfriar de cabeça para baixo é o que mantém o miolo alto. Sem palitos, deixe esfriar deitado numa grade, virando a cada 30 minutos.',
+  'No dia seguinte o panetone está no ponto: guarde em saco fechado e aqueça 5 minutos no forno baixo antes de servir.'
+];
+function panetone(o){
+  R({
+    id:o.id, cat:'bolos', meals:['cafe','lanche'], kinds:['lan','sob'], name:o.name, desc:o.desc, serves:18, time:1440,
+    oven:{temp:180, bake:[35,45], pre:8},
+    ing:[...PANETONE_BASE_ING, ...o.fill],
+    steps:[
+      {t:'Esponja', d:'Misture {farinha_esp}, {leite_esp}, {fermento_biologico} e {acucar_esp} numa tigela grande. Cubra e deixe na geladeira de um dia para o outro, até borbulhar e dobrar de volume. Em temperatura ambiente, 2 horas bastam.', timer:43200},
+      o.prep,
+      {t:'Massa', d:'Bata {ovos} com {acucar}, {mel}, {baunilha} e as raspas de {raspas_laranja}. Junte a esponja, {farinha_massa}, {leite_massa} e {sal} e misture até formar uma massa. Sove na bancada ou na batedeira com gancho por 10 a 15 minutos, até ficar lisa. Junte {manteiga} aos poucos, sovando até incorporar: a massa fica elástica e ainda um pouco grudenta.', timer:1200},
+      {t:'Recheio', d:o.mix},
+      {t:'Primeira fermentação', d:'Cubra a tigela e deixe crescer até dobrar de volume. A massa de panetone é lenta: 2 a 3 horas em lugar morno. Para mais sabor, deixe 12 horas na geladeira e tire 1 hora antes de modelar.', timer:7200},
+      {t:'Modele', d:'Divida a massa em 3 partes de cerca de 500 g. Boleie cada uma com as mãos untadas e coloque nas forminhas de papel de 500 g, com a emenda para baixo. Sem forminha, use forma alta forrada com papel-manteiga, enchendo só até a metade.'},
+      {t:'Segunda fermentação', d:'Cubra sem apertar e deixe crescer até a massa chegar a 2 cm da borda, cerca de 2 a 3 horas. Se a cozinha estiver fria, use o forno desligado com a luz acesa.', timer:9000},
+      {t:'Prepare para assar', d:'Com uma tesoura ou lâmina molhada, faça uma cruz rasa no topo de cada panetone. Isso ajuda a massa a abrir por igual no forno.'}
+    ],
+    done:'Está pronto quando estiver bem dourado e firme; o palito no centro sai sem massa crua e o miolo marca 93 a 95 °C.',
+    after:[
+      {t:'Vire para esfriar', d:'Espete dois palitos longos de churrasco atravessando a base da forminha e apoie as pontas entre duas panelas altas, de cabeça para baixo. O panetone precisa esfriar assim para não afundar no centro.', timer:10800},
+      {t:'Guarde', d:'Depois de frio por completo, embale em saco ou filme. No dia seguinte fica mais macio. Dura 5 dias fora da geladeira; fatias congelam bem.'},
+      {t:'Sirva', d:'Corte em fatias grossas, com faca de serra, e sirva com café ou um pouco de manteiga.'}
+    ],
+    tips:[...PANETONE_BASE_TIPS, ...o.tips]
+  });
+}
+panetone({
+  id:'panetone-frutas-cristalizadas',
+  name:'Panetone de frutas cristalizadas',
+  desc:'O clássico de fermentação longa: frutas cristalizadas e uvas-passas, sem chocolate. Rende 3 panetones de 500 g.',
+  fill:[['frutas_cristalizadas',200,null,'em cubos de 1 cm'],['uvas_passas',100,null,'?a gosto']],
+  prep:{t:'Hidrate as frutas', d:'Pique {frutas_cristalizadas} em cubos de 1 cm, junte {uvas_passas} e cubra com água morna. Deixe 20 minutos, escorra e seque bem com papel-toalha. Fruta molhada afunda e deixa o miolo pesado.', timer:1200},
+  mix:'Incorpore as frutas escorridas com as mãos untadas, só até distribuir. Não sove demais, para não machucar as frutas.',
+  tips:['Tradicionalmente as frutas são hidratadas em rum. Aqui, água morna resolve; se quiser, troque metade da água por cachaça.','Uvas-passas são opcionais; sem elas, aumente as frutas cristalizadas para 250 g.']
+});
+panetone({
+  id:'panetone-chocolate',
+  name:'Panetone de chocolate',
+  desc:'A mesma massa tradicional, com gotas de chocolate meio amargo no lugar das frutas. Rende 3 panetones de 500 g.',
+  fill:[['meio',200,null,'em gotas ou picado']],
+  prep:{t:'Prepare o chocolate', d:'Pique {meio} em pedaços de 1 cm ou use gotas. Deixe em temperatura ambiente: chocolate muito gelado derrete de forma desigual na massa.'},
+  mix:'Incorpore {meio} com as mãos untadas, só até distribuir. Não sove demais, para não amassar os pedaços.',
+  tips:['Chocolate meio amargo em gotas ou picado segura melhor o formato. Ao leite derrete demais e adoça.','Para um panetone mais escuro, troque 30 g da farinha por chocolate em pó 50% na massa.']
+});
 
 /* ---------- Básicos ---------- */
 /* ---------- Carne ---------- */
@@ -3480,8 +3514,8 @@ const pdq = (x, y, s=1) => G(x,y,0,s,`<path d="M-7.500 1.500c-.3-4.800 3-8.500 7
 N['pao-de-queijo'] = `${plate(46,28)}${pdq(17,37,1.100)}${pdq(47,37.500,1.100)}${pdq(32,31,1.150)}${pdq(24.500,44,1.200)}
 ${G(41,45.500,0,1.200,`<path d="M-7.500 1.500c-.3-4.800 3-8.500 7.500-8.500s7.800 3.700 7.500 8.500c-.2 2.800-3.400 4.500-7.500 4.500s-7.300-1.700-7.500-4.500Z" fill="#C98A2E"/><path d="M-7.500 .3c-.3-4.600 3-8 7.500-8s7.800 3.400 7.500 8c-.2 2.700-3.400 4.300-7.500 4.300s-7.300-1.600-7.500-4.300Z" fill="#EDB84A"/><ellipse cx="0" cy="-.5" rx="5.600" ry="4.600" fill="#FBF1CF"/>${dots([[-2,-2],[1.500,0],[-1,1.500],[3,-2.500],[-3.500,.5]],'#E9D9A8',1.100)}`)}`;
 
-/* Panetone: massa alta, forminha de papel, frutas cristalizadas e chocolate */
-N['panetone-chocolate-frutas'] = `${gsh(21,58)}
+/* Panetone: mesma massa, dois recheios */
+const panetoneBase = () => `${gsh(21,58)}
 <path d="M14 44C12.4 31.5 18.5 15 32 15s19.6 16.5 18 29Z" fill="#D99A46"/>
 <path d="M32 15c4.6 0 8.4 4.2 10.9 10.2 2.4 5.8 3.1 12.5 2.6 18.8H32Z" fill="#C48438" opacity=".38"/>
 <path d="M22.5 22c-2.6 3.8-4 8.6-4.3 13.4" stroke="#F3CE82" stroke-width="2" stroke-linecap="round" fill="none"/>
@@ -3491,10 +3525,15 @@ N['panetone-chocolate-frutas'] = `${gsh(21,58)}
 <path d="M46 44l-3.8 13.4a4 4 0 0 1-3.9 2.9h4.6a4 4 0 0 0 3.9-2.9L50 44Z" fill="#A96B32"/>
 <path d="M13 44h38" stroke="#E3A862" stroke-width="3" stroke-linecap="round"/>
 <path d="M20 47l-2 10M27 47l-1 13M34 47v13M41 47l1 12M47 47l2 10" stroke="#A96B32" stroke-width="1" stroke-linecap="round" opacity=".45"/>
-${chunk(22,33,.75,'#F08A24','#D2701A','#F7B25A',-20)}${chunk(37,27,.7,'#9DBF3B','#7A9B2A','#C6DA7A',15)}${chunk(43,36,.75,'#C8371F','#9E2A16','#F08A7A',-10)}${chunk(29,39,.65,'#F2C230','#D9A21E','#FBE08A',25)}${chunk(34,34,.6,'#E07B2E','#B85E1E','#F3A66A',40)}
-${cube(26,25.5,.65,'#5A3220','#3A1E12',10)}${cube(40,31,.7,'#5A3220','#3A1E12',-20)}${cube(20,39,.6,'#5A3220','#3A1E12',30)}${cube(33,22.5,.55,'#5A3220','#3A1E12',-10)}${cube(46,40,.6,'#5A3220','#3A1E12',15)}
-${dots([[24,30],[31,27],[38,33],[41,24],[27,36],[44,32],[18,34],[35,40]],'#FBF6E8',.55)}
 <path d="M17 43.5c1-1.2 2.6-1.8 4.2-1.8M43 41.7c1.6 0 3.2.6 4.2 1.8" stroke="#B07138" stroke-width=".9" stroke-linecap="round" fill="none" opacity=".5"/>`;
+N['panetone-frutas-cristalizadas'] = `${panetoneBase()}
+${chunk(22,33,.75,'#F08A24','#D2701A','#F7B25A',-20)}${chunk(37,27,.7,'#9DBF3B','#7A9B2A','#C6DA7A',15)}${chunk(43,36,.75,'#C8371F','#9E2A16','#F08A7A',-10)}${chunk(29,39,.65,'#F2C230','#D9A21E','#FBE08A',25)}${chunk(34,34,.6,'#E07B2E','#B85E1E','#F3A66A',40)}${chunk(24,24,.55,'#E3B23C','#B8901E','#F6D98A',10)}
+${seeds([[24,30,20],[31,27,-30],[38,33,40],[41,24,10],[27,36,60],[44,32,-20],[18,34,0],[35,40,30]],'#5A3220',1.2,.6)}
+${dots([[29,25],[37,38],[42,29],[20,31]],'#FBF6E8',.55)}`;
+N['panetone-chocolate'] = `${panetoneBase()}
+${cube(26,25.5,.65,'#5A3220','#3A1E12',10)}${cube(40,31,.7,'#5A3220','#3A1E12',-20)}${cube(20,39,.6,'#5A3220','#3A1E12',30)}${cube(33,22.5,.55,'#5A3220','#3A1E12',-10)}${cube(46,40,.6,'#5A3220','#3A1E12',15)}${cube(29,35,.6,'#5A3220','#3A1E12',-5)}${cube(37,38,.6,'#5A3220','#3A1E12',25)}
+${seeds([[24,30,20],[31,27,-30],[38,33,40],[41,24,10],[27,36,60],[44,32,-20],[18,34,0],[35,40,30]],'#2A160C',1,.55)}
+${dots([[29,25],[37,38],[42,29],[20,31]],'#8A5A40',.55)}`;
 
 const banS = (x, y, s=1) => G(x,y,0,s,`<ellipse cx="0" cy=".7" rx="3.300" ry="2.100" fill="#D9B94A"/><ellipse cx="0" cy="0" rx="3.300" ry="2.100" fill="#FBEFB4"/><ellipse cx="0" cy="0" rx="1.500" ry=".8" fill="#F3DE8A"/>${dots([[-.5,-.2],[.5,.2]],'#B8963A',.25)}`);
 N['panqueca-banana'] = `${plate(48,28)}${stack(4,'#E9B24A','#C98A2E','#F6D27E',45.500)}
