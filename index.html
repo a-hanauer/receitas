@@ -1361,8 +1361,8 @@ function nutri(c){
   if(forma){ const t = TOP((c.tops || ['nenhuma'])[0]); if(t && t.ing && t.ing.length) add(t.ing, t.id) }
   let out = null;
   if(total && known >= total * .8){
-    const s = forma ? CAKE_SLICES : (c.serves || 1);
-    out = {p: Math.round(p / s), c: Math.round(k / s), kcal: Math.round((4*p + 4*k + 9*f) / s / 10) * 10, per: forma ? 'fatia' : 'porção'};
+    const s = forma ? CAKE_SLICES : (c.nutriServes || c.serves || 1);
+    out = {p: Math.round(p / s), c: Math.round(k / s), kcal: Math.round((4*p + 4*k + 9*f) / s / 10) * 10, per: forma ? 'fatia' : (c.nutriLabel || 'porção')};
   }
   if(!c.custom) _nut.set(c.id, out);
   return out;
@@ -1476,7 +1476,8 @@ const PANETONE_BASE_TIPS = [
 ];
 function panetone(o){
   R({
-    id:o.id, cat:'bolos', meals:['cafe','lanche'], kinds:['lan','sob'], name:o.name, desc:o.desc, serves:18, time:1440,
+    id:o.id, cat:'bolos', meals:['cafe','lanche'], kinds:['lan','sob'], name:o.name, desc:o.desc, serves:3, time:1440,
+    unit:'panetone', nutriServes:18, nutriLabel:'fatia',
     oven:{temp:180, bake:[35,45], pre:8},
     ing:[...PANETONE_BASE_ING, ...o.fill],
     steps:[
@@ -3863,6 +3864,7 @@ function customToRecipe(d){
   const keyIng = ing.find(i=>i.p && !common.includes(i.p) && (i.u==='g'||i.u==='ml')) || ing.find(i=>i.u==='g'||i.u==='ml') || ing[0];
   if(forma) return Object.assign(base, {scale:'forma', ref:d.ref || 'r2030', refDt:ref.dt, temp:+d.temp || 180, bake:[+d.bake[0] || 30, Math.max(+d.bake[1] || 0, +d.bake[0] || 30)], key:keyIng && keyIng.id});
   return Object.assign(base, {scale:'porcao', serves:Math.max(1, +d.serves || 4), time:+d.time || 30,
+    unit:d.unit, nutriServes:d.nutriServes, nutriLabel:d.nutriLabel,
     oven: d.oven ? {temp:+d.temp || 180, bake:[+d.bake[0] || 20, Math.max(+d.bake[1] || 0, +d.bake[0] || 20)], pre:d.pre || 0} : null});
 }
 let _custom = null;
@@ -4182,10 +4184,14 @@ const MEALN = Object.fromEntries(MEALS);
 const MEAL_IDX = k => { const i = MEALS.findIndex(m=>m[0]===k); return i < 0 ? 9 : i };
 function nowMeal(){ const h = new Date().getHours(); return h < 10 ? 'cafe' : h < 15 ? 'almoco' : h < 18 ? 'lanche' : 'janta' }
 function guessMeal(c){ const n = nowMeal(); return c.meals.includes(n) ? n : c.meals[0] }
+function servesTxt(c, n){
+  if(c.unit) return `${n} ${n===1 ? c.unit : c.unit + 's'}`;
+  return `${n} ${n===1 ? 'porção' : 'porções'}`;
+}
 function portionTxt(c, pl){
   if(c.scale==='forma') return 'Forma ' + lowerFirst(PAN((pl && pl.pan) || SR(c).pan).n);
   const n = (pl && pl.serves) || SR(c).serves || c.serves;
-  return `${n} ${n===1 ? 'porção' : 'porções'}`;
+  return servesTxt(c, n);
 }
 
 /* =========================================================
@@ -4578,8 +4584,8 @@ function openPlanSheet(c, planId){
       <p class="sh-sub">Quando</p>
       <div class="chiprow">${[...new Set([...[...Array(14)].map((_,n)=>addDays(n)), ...(d.date && d.date >= todayIso() ? [d.date] : [])])].sort().map(x=>`<button class="chip" data-day="${x}" aria-pressed="${d.date===x}">${dayLabel(x)}</button>`).join('')}<button class="chip" data-day="" aria-pressed="${!d.date}">Sem data</button></div>
       <div class="card mt">${c.scale!=='forma'
-        ? `<div class="set-row"><span class="t"><b>Porções</b><small>A receita base rende ${c.serves}.</small></span>
-            <span class="stepper"><button data-sv="-1" ${d.serves <= 1 ? 'disabled' : ''} aria-label="Menos uma porção">−</button><span class="sv num">${d.serves}</span><button data-sv="1" aria-label="Mais uma porção">+</button></span></div>`
+        ? `<div class="set-row"><span class="t"><b>Porções</b><small>A receita base rende ${servesTxt(c, c.serves)}.</small></span>
+            <span class="stepper"><button data-sv="-1" ${d.serves <= 1 ? 'disabled' : ''} aria-label="Menos uma porção">−</button><span class="sv num">${servesTxt(c, d.serves)}</span><button data-sv="1" aria-label="Mais uma porção">+</button></span></div>`
         : `<div class="field"><label for="pl-pan">Forma</label><select id="pl-pan">${PANS.map(p=>`<option value="${p.id}" ${p.id===d.pan ? 'selected' : ''}>${p.n}</option>`).join('')}</select></div>
            <div class="field"><label for="pl-top">Cobertura</label><select id="pl-top">${TOPS.map(t=>`<option value="${t.id}" ${t.id===d.top ? 'selected' : ''}>${t.name}</option>`).join('')}</select></div>`}</div>
       <p class="cap">${s.ok ? 'Você tem tudo em casa.' : `${pl ? 'Na lista de compras' : 'Vão para a lista de compras'}: ${esc(join(missNames(s)))}.`}</p>
@@ -4821,7 +4827,7 @@ function renderRecipe(c){
       <button class="cfg-row" data-act="pan"><span class="k">Forma</span><span class="v">${cc.pan.n}${panSub ? `<small>${esc(panSub)}</small>` : ''}</span>${ICON.chev}</button>${fitWarn}
       <button class="cfg-row" data-act="top"><span class="k">Cobertura</span><span class="v">${top.name}</span>${ICON.chev}</button></div>`;
   } else cfgCard = '';
-  const pz = c.scale==='forma' ? '' : `<span class="stepper pz"><button data-sv="-1" ${cc.serves <= 1 ? 'disabled' : ''} aria-label="Menos uma porção">−</button><span class="sv num">${cc.serves} ${cc.serves===1 ? 'porção' : 'porções'}</span><button data-sv="1" aria-label="Mais uma porção">+</button></span>`;
+  const pz = c.scale==='forma' ? '' : `<span class="stepper pz"><button data-sv="-1" ${cc.serves <= 1 ? 'disabled' : ''} aria-label="Menos uma porção">−</button><span class="sv num">${servesTxt(c, cc.serves)}</span><button data-sv="1" aria-label="Mais uma porção">+</button></span>`;
   const planCard = plans.length ? `<div class="plan-card"><span><b>No cardápio:</b> ${plans.map(p=>p.date ? dayLabel(p.date) : 'sem data').join('; ')}</span><button class="tbtn" data-act="editplan">Alterar</button></div>` : '';
 
   let body = '';
@@ -4842,7 +4848,7 @@ function renderRecipe(c){
       <h3 class="h3">Histórico</h3>
       ${h.length ? h.map(e=>`<div class="hist">
           <div class="h-top"><b>${new Date(e.at).toLocaleDateString('pt-BR',{day:'numeric',month:'short',year:'numeric'})}</b>${e.rating ? `<span class="mini-stars" aria-label="${e.rating} de 5">${'★'.repeat(e.rating)}<i>${'★'.repeat(5-e.rating)}</i></span>` : ''}</div>
-          <p class="cap">${e.pan ? 'Forma ' + lowerFirst(PAN(e.pan).n) : `${e.serves || '?'} porções`}${e.top && e.top!=='nenhuma' ? ', ' + lowerFirst(TOP(e.top).name) : ''}${e.actual ? `, forno ${e.actual} min` : ''}</p>
+          <p class="cap">${e.pan ? 'Forma ' + lowerFirst(PAN(e.pan).n) : servesTxt(c, e.serves || '?')}${e.top && e.top!=='nenhuma' ? ', ' + lowerFirst(TOP(e.top).name) : ''}${e.actual ? `, forno ${e.actual} min` : ''}</p>
           ${e.note ? `<p>${esc(e.note)}</p>` : ''}
           <button class="tbtn sm" data-del="${e.id}">${CONFIRM===e.id ? 'Toque de novo para apagar' : 'Apagar'}</button></div>`).join('')
         : `<p class="empty">Ao concluir o preparo, registre como ficou. O que você fez aparece aqui.</p>`}`;
@@ -5297,7 +5303,8 @@ function versionFrom(c){
   const d = {id:null, from:c.id, cat:c.cat, meals:[...c.meals], kinds:[...kindsOf(c)], name:c.name + ' (minha versão)', desc:c.desc, tone:c.tone, ing, steps:conv(c.steps), after:conv(c.after),
     tops:[...c.tops], tips:(c.tips || []).join('\n'), done:c.done, cool:c.cool, noLeaven:c.noLeaven};
   if(c.scale==='forma') Object.assign(d, {ref:'r2030', temp:c.temp, bake:[...c.bake], serves:4, time:60, oven:true});
-  else Object.assign(d, {ref:'r2030', serves:c.serves, time:c.time, oven:!!c.oven, temp:c.oven ? c.oven.temp : 180, bake:c.oven ? [...c.oven.bake] : [20,30], pre:c.oven ? c.oven.pre : 0});
+  else Object.assign(d, {ref:'r2030', serves:c.serves, time:c.time, oven:!!c.oven, temp:c.oven ? c.oven.temp : 180, bake:c.oven ? [...c.oven.bake] : [20,30], pre:c.oven ? c.oven.pre : 0,
+    unit:c.unit, nutriServes:c.nutriServes, nutriLabel:c.nutriLabel});
   return d;
 }
 function renderEditor(id, mode){
@@ -5343,7 +5350,7 @@ function drawEditor(){
       </div></section>`
     : `<section class="ed-sec"><h2>Rendimento e tempo</h2>
       <div class="duo">
-        <label class="fl"><span>Rende</span><span class="amt"><input data-f="serves" inputmode="numeric" value="${d.serves || ''}"><span>porções</span></span></label>
+        <label class="fl"><span>Rende</span><span class="amt"><input data-f="serves" inputmode="numeric" value="${d.serves || ''}"><span>${d.unit ? d.unit + 's' : 'porções'}</span></span></label>
         <label class="fl"><span>Tempo total</span><span class="amt"><input data-f="time" inputmode="numeric" value="${d.time || ''}"><span>min</span></span></label>
       </div>
       <div class="set-row ed-switch"><span class="t"><b>Vai ao forno</b><small>O app inclui preaquecer e assar, com timer.</small></span><button class="switch" role="switch" aria-checked="${!!d.oven}" data-act="oven" aria-label="Vai ao forno"></button></div>
@@ -5472,7 +5479,8 @@ function saveDraft(){
   if(errs.length){ ED.errs = [...new Set(errs)]; drawKeep(); const el = $('.errs'); if(el) el.scrollIntoView({block:'center'}); return }
   const used = new Set();
   const out = {id: d.id || 'u' + Date.now().toString(36), from:d.from || null, cat:d.cat, meals:d.meals, kinds:d.kinds, name, desc:(d.desc || '').trim(), tone:d.tone,
-    ref:d.ref, serves:Math.round(d.serves), time:Math.round(d.time), oven: forma ? true : !!d.oven, temp:d.temp, bake:[d.bake[0], d.bake[1]], pre:d.pre || 0,
+    ref:d.ref, serves:Math.round(d.serves), time:Math.round(d.time), unit:d.unit, nutriServes:d.nutriServes, nutriLabel:d.nutriLabel,
+    oven: forma ? true : !!d.oven, temp:d.temp, bake:[d.bake[0], d.bake[1]], pre:d.pre || 0,
     ing: ing.map(x=>{
       let id = x.id || 'i' + Math.random().toString(36).slice(2,7); while(used.has(id)) id += 'x'; used.add(id);
       const o = {id, n:x.n.trim(), q: x.u==='pitada' ? 1 : x.q, u:x.u};
@@ -5638,7 +5646,7 @@ function go(i){
 function openIngSheet(){
   const {c, cc, top} = COOK;
   openSheet(`<div class="sh-head"><h2>Ingredientes</h2><button class="sh-done" data-close>Pronto</button></div><div class="sh-body"></div>`, el=>{
-    const draw = () => { el.querySelector('.sh-body').innerHTML = `<p class="cap">${c.scale==='forma' ? 'Forma ' + lowerFirst(cc.pan.n) : cc.serves + (cc.serves===1 ? ' porção' : ' porções')}.</p>` + ingList(c, cc, top, S(c)) };
+    const draw = () => { el.querySelector('.sh-body').innerHTML = `<p class="cap">${c.scale==='forma' ? 'Forma ' + lowerFirst(cc.pan.n) : servesTxt(c, cc.serves)}.</p>` + ingList(c, cc, top, S(c)) };
     draw();
     el.addEventListener('click', e=>{ const b = e.target.closest('button'); if(b && ingClick(b, c)) draw() });
   }, {label:'Ingredientes', onClose:()=>{ if(COOK) drawCook() }});
