@@ -484,6 +484,7 @@ const ICON = {
   star:'<svg viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9L12 2.8Z" fill="currentColor"/></svg>',
   pantry:'<svg viewBox="0 0 24 24" fill="none"><rect x="6.5" y="3" width="11" height="3.5" rx="1.2" stroke="currentColor" stroke-width="2"/><path d="M7.5 6.5C5.6 7.6 5 9 5 11v7.2A2.8 2.8 0 0 0 7.8 21h8.4a2.8 2.8 0 0 0 2.8-2.8V11c0-2-.6-3.4-2.5-4.5" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M5 12.5h14M5 17h14" stroke="currentColor" stroke-width="2"/></svg>',
   share:'<svg viewBox="0 0 20 20" fill="none"><path d="M10 2.8v10M6.4 6.1 10 2.5l3.6 3.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 8.5H5.6a1.6 1.6 0 0 0-1.6 1.6v6a1.6 1.6 0 0 0 1.6 1.6h8.8a1.6 1.6 0 0 0 1.6-1.6v-6a1.6 1.6 0 0 0-1.6-1.6H13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  camera:'<svg viewBox="0 0 24 24" fill="none"><path d="M4 8.6A2.1 2.1 0 0 1 6.1 6.5h1.6l1.4-2h5.8l1.4 2h1.6A2.1 2.1 0 0 1 20 8.6v8.8a2.1 2.1 0 0 1-2.1 2.1H6.1A2.1 2.1 0 0 1 4 17.4V8.6Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12.8" r="3.4" stroke="currentColor" stroke-width="1.8"/></svg>',
   search:'<svg viewBox="0 0 18 18" fill="none"><circle cx="7.5" cy="7.5" r="5.5" stroke="currentColor" stroke-width="1.8"/><path d="m12 12 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'
 };
 function esc(s){ return String(s ?? '').replace(/[&<>"]/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[m]) }
@@ -1113,6 +1114,7 @@ function renderRecipe(c){
           <div class="h-top"><b>${new Date(e.at).toLocaleDateString('pt-BR',{day:'numeric',month:'short',year:'numeric'})}</b>${e.rating ? `<span class="mini-stars" aria-label="${e.rating} de 5">${'★'.repeat(e.rating)}<i>${'★'.repeat(5-e.rating)}</i></span>` : ''}</div>
           <p class="cap">${e.pan ? 'Forma ' + lowerFirst(PAN(e.pan).n) : servesTxt(c, e.serves || '?')}${e.top && e.top!=='nenhuma' ? ', ' + lowerFirst(TOP(e.top).name) : ''}${e.actual ? `, forno ${e.actual} min` : ''}</p>
           ${e.note ? `<p>${esc(e.note)}</p>` : ''}
+          ${e.photo ? `<button class="h-ph" data-photo="${e.id}" aria-label="Ver foto"><img data-ph="${e.id}" alt=""></button>` : ''}
           <button class="tbtn sm" data-del="${e.id}">${CONFIRM===e.id ? 'Toque de novo para apagar' : 'Apagar'}</button></div>`).join('')
         : `<p class="empty">Ao concluir o preparo, registre como ficou. O que você fez aparece aqui.</p>`}`;
   }
@@ -1141,6 +1143,7 @@ function renderRecipe(c){
     <button class="btn primary" data-act="cook">${resume ? 'Continuar preparo' : 'Começar preparo'}</button>
   </div></div>`;
   bindRecipe(c);
+  loadPhotos();
 }
 function bindRecipe(c){
   const app = $('#app');
@@ -1148,10 +1151,11 @@ function bindRecipe(c){
     const b = e.target.closest('button'); if(!b) return;
     const st = S(c);
     if(b.dataset.sub){ ingClick(b,c); return refresh() }
+    if(b.dataset.photo){ const im = b.querySelector('img'); if(im && im.src) viewPhoto(im.src); return }
     if(b.dataset.tab){ st.tab = b.dataset.tab; CONFIRM = null; save(); return refresh() }
     if(b.dataset.sv){ st.serves = Math.max(1, (st.serves || c.serves) + +b.dataset.sv); save(); return refresh() }
     if(b.dataset.del){
-      if(CONFIRM===b.dataset.del){ DB.history = DB.history.filter(e=>e.id!==b.dataset.del); CONFIRM = null; toast('Registro apagado') }
+      if(CONFIRM===b.dataset.del){ DB.history = DB.history.filter(e=>e.id!==b.dataset.del); PH.del(b.dataset.del).catch(()=>{}); CONFIRM = null; toast('Registro apagado') }
       else CONFIRM = b.dataset.del;
       save(); return refresh();
     }
@@ -1497,7 +1501,7 @@ function renderSettings(){
     </div></section>
 
     <section class="set-sec backup"><h2>Backup</h2><div class="card"><div class="howto" style="border:0">
-      <p class="cap" style="margin-top:12px">O código guarda receitas próprias, despensa, cardápio, lista de compras, notas, histórico e ajustes. Guarde num lugar seguro, como o app Notas.</p>
+      <p class="cap" style="margin-top:12px">O código guarda receitas próprias, despensa, cardápio, lista de compras, notas, histórico e ajustes. As fotos do histórico ficam só neste aparelho. Guarde o código num lugar seguro, como o app Notas.</p>
       <button class="btn secondary block" data-act="export">Gerar código de backup</button>
       ${EXPORTED ? `<textarea id="exp" readonly aria-label="Código de backup">${EXPORTED}</textarea>
         <div class="row2"><button class="btn secondary" data-act="copy">Copiar</button><button class="btn secondary" data-act="shareexp">Compartilhar</button></div>` : ''}
@@ -1526,7 +1530,7 @@ function renderSettings(){
       case 'test': runShortcut(10); break;
       case 'sgok': applyOvenTime(O.time + sg); toast('Tempo de forno ajustado'); re(); break;
       case 'sgno': O.changedAt = Date.now(); re(); break;
-      case 'clearhist': if(CONFIRM_HIST){ DB.history = []; CONFIRM_HIST = false; toast('Histórico apagado') } else CONFIRM_HIST = true; re(); break;
+      case 'clearhist': if(CONFIRM_HIST){ DB.history = []; PH.clear().catch(()=>{}); CONFIRM_HIST = false; toast('Histórico apagado') } else CONFIRM_HIST = true; re(); break;
       case 'export': EXPORTED = await exportCode(); refresh(); break;
       case 'copy': try{ await navigator.clipboard.writeText(EXPORTED); toast('Código copiado') }catch(err){ const t = $('#exp'); t.select(); toast('Selecione e copie o código') } break;
       case 'shareexp': shareText(EXPORTED); break;
@@ -1940,28 +1944,83 @@ function openIngSheet(){
     el.addEventListener('click', e=>{ const b = e.target.closest('button'); if(b && ingClick(b, c)) draw() });
   }, {label:'Ingredientes', onClose:()=>{ if(COOK) drawCook() }});
 }
+/* Fotos do histórico: ficam no IndexedDB (o localStorage tem uns 5 MB), uma por registro, pela id. */
+const PH = (()=>{
+  let dbp = null;
+  const db = () => dbp || (dbp = new Promise((res, rej)=>{
+    const r = indexedDB.open('receitas-fotos', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('fotos');
+    r.onsuccess = () => res(r.result); r.onerror = () => { dbp = null; rej(r.error) };
+  }));
+  const run = (mode, fn) => db().then(d=>new Promise((res, rej)=>{
+    const t = d.transaction('fotos', mode), q = fn(t.objectStore('fotos'));
+    t.oncomplete = () => res(q.result); t.onerror = () => rej(t.error);
+  }));
+  return {put:(k, b)=>run('readwrite', s=>s.put(b, k)), get:k=>run('readonly', s=>s.get(k)),
+    del:k=>run('readwrite', s=>s.delete(k)), clear:()=>run('readwrite', s=>s.clear())};
+})();
+/* Reduz para no máximo 1600 px no lado maior, em JPEG: uma foto do iPhone cai de ~3 MB para ~300 KB. */
+async function shrinkPhoto(file){
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width*k); cv.height = Math.round(bmp.height*k);
+  cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height); bmp.close && bmp.close();
+  return new Promise((res, rej)=>cv.toBlob(b=>b ? res(b) : rej(new Error('foto')), 'image/jpeg', .82));
+}
+let PH_URLS = [];
+function loadPhotos(){
+  PH_URLS.forEach(u=>URL.revokeObjectURL(u)); PH_URLS = [];
+  document.querySelectorAll('img[data-ph]').forEach(im=>{
+    PH.get(im.dataset.ph).then(b=>{
+      if(!b){ const w = im.closest('.h-ph'); if(w) w.remove(); return }
+      const u = URL.createObjectURL(b); PH_URLS.push(u); im.src = u;
+    }).catch(()=>{});
+  });
+}
+function viewPhoto(src){
+  const v = document.createElement('div'); v.className = 'ph-view'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-label', 'Foto');
+  v.innerHTML = `<img src="${src}" alt=""><button class="icon-btn" aria-label="Fechar">${ICON.close}</button>`;
+  v.onclick = () => v.remove();
+  document.body.appendChild(v);
+}
 function openFinish(){
   const {c, cc, top} = COOK, st = S(c);
-  let rating = 0;
+  let rating = 0, photo = null, photoUrl = null;
   openSheet(`<div class="sh-head"><h2>Pronto</h2><button class="sh-done" data-close>Fechar</button></div>
     <div class="sh-body fin">
       <p class="sh-q">Como ficou?</p>
       <div class="stars" role="radiogroup" aria-label="Nota">${[1,2,3,4,5].map(n=>`<button class="star" role="radio" aria-checked="false" data-star="${n}" aria-label="${n} de 5">${ICON.star}</button>`).join('')}</div>
       ${cc.time ? `<label><span>Tempo real de forno</span><span class="amt"><input id="fin-t" inputmode="numeric" value="${st.lastBake || ''}" placeholder="${cc.time[0]}–${cc.time[1]}"><span>min</span></span></label>` : ''}
       <label><span>Observação <em>opcional</em></span><textarea id="fin-n" placeholder="Ex.: ficou ótimo; da próxima vez, menos sal."></textarea></label>
+      <div class="fin-ph"><span class="ttl">Foto <em>opcional</em></span>
+        <label class="ph-pick"><input id="fin-p" type="file" accept="image/*" aria-label="Adicionar foto"><span class="ph-empty">${ICON.camera}<span>Adicionar foto</span></span><img alt="Foto do preparo" hidden></label>
+        <button class="link" data-ph-rm hidden>Remover foto</button></div>
       <p class="cap">O que você usou sai da despensa. Itens sem quantidade continuam marcados.</p>
       <div class="actions">
         <button class="btn primary block" data-fin="save">Salvar e concluir</button>
         <button class="btn ghost block" data-fin="skip">Concluir sem registrar</button>
       </div>
     </div>`, el=>{
+    const inp = el.querySelector('#fin-p'), pick = el.querySelector('.ph-pick'), img = pick.querySelector('img'), rm = el.querySelector('[data-ph-rm]');
+    const showPhoto = b => {
+      if(photoUrl) URL.revokeObjectURL(photoUrl);
+      photo = b; photoUrl = b ? URL.createObjectURL(b) : null;
+      img.hidden = !b; if(b) img.src = photoUrl; else img.removeAttribute('src');
+      pick.classList.toggle('has', !!b); rm.hidden = !b; inp.value = '';
+    };
+    inp.onchange = async ()=>{
+      const f = inp.files && inp.files[0]; if(!f) return;
+      try{ showPhoto(await shrinkPhoto(f)) }catch(err){ toast('Não deu para abrir essa foto') }
+    };
     el.addEventListener('click', e=>{
+      if(e.target.closest('[data-ph-rm]')){ showPhoto(null); return }
       const s = e.target.closest('[data-star]');
       if(s){ rating = +s.dataset.star; el.querySelectorAll('[data-star]').forEach(x=>x.setAttribute('aria-checked', +x.dataset.star <= rating)); return }
       const f = e.target.closest('[data-fin]'); if(!f) return;
       if(f.dataset.fin==='skip') return finishCook(null);
-      const ti = el.querySelector('#fin-t'), actual = ti ? Math.round(num(ti.value)) : 0;
-      finishCook({id:'h' + uid(), at:Date.now(), cake:c.id, name:c.name, pan: cc.pan ? cc.pan.id : null, serves: cc.serves || null, top: top ? top.id : null, f:+cc.f.toFixed(3),
+      const ti = el.querySelector('#fin-t'), actual = ti ? Math.round(num(ti.value)) : 0, id = 'h' + uid();
+      if(photo){ PH.put(id, photo).catch(()=>toast('A foto não foi salva')); if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{}) }
+      finishCook({id, photo: !!photo || undefined, at:Date.now(), cake:c.id, name:c.name, pan: cc.pan ? cc.pan.id : null, serves: cc.serves || null, top: top ? top.id : null, f:+cc.f.toFixed(3),
         rating, note:el.querySelector('#fin-n').value.trim(), exp: cc.time ? [cc.time[0], cc.time[1]] : null, actual: actual > 0 ? actual : null});
     });
   }, {label:'Pronto'});
