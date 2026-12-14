@@ -483,6 +483,7 @@ const ICON = {
   trash:'<svg viewBox="0 0 16 16" fill="none"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.7 9h6.6l.7-9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   star:'<svg viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9L12 2.8Z" fill="currentColor"/></svg>',
   pantry:'<svg viewBox="0 0 24 24" fill="none"><rect x="6.5" y="3" width="11" height="3.5" rx="1.2" stroke="currentColor" stroke-width="2"/><path d="M7.5 6.5C5.6 7.6 5 9 5 11v7.2A2.8 2.8 0 0 0 7.8 21h8.4a2.8 2.8 0 0 0 2.8-2.8V11c0-2-.6-3.4-2.5-4.5" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M5 12.5h14M5 17h14" stroke="currentColor" stroke-width="2"/></svg>',
+  share:'<svg viewBox="0 0 20 20" fill="none"><path d="M10 2.8v10M6.4 6.1 10 2.5l3.6 3.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 8.5H5.6a1.6 1.6 0 0 0-1.6 1.6v6a1.6 1.6 0 0 0 1.6 1.6h8.8a1.6 1.6 0 0 0 1.6-1.6v-6a1.6 1.6 0 0 0-1.6-1.6H13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
   search:'<svg viewBox="0 0 18 18" fill="none"><circle cx="7.5" cy="7.5" r="5.5" stroke="currentColor" stroke-width="1.8"/><path d="m12 12 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'
 };
 function esc(s){ return String(s ?? '').replace(/[&<>"]/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[m]) }
@@ -1120,7 +1121,7 @@ function renderRecipe(c){
   $('#app').innerHTML = `
   <header class="ch"><div class="wrap">
     <div class="ch-nav"><a class="back" href="${backHref}">${ICON.back}${esc(backLbl)}</a>
-      <span class="ch-acts">${c.custom ? `<a class="icon-btn ver-btn" href="#/editar/${c.id}" aria-label="Editar receita" title="Editar receita">${ICON.edit}</a>` : `<a class="icon-btn ver-btn" href="#/versao/${c.id}" aria-label="Criar minha versão" title="Criar minha versão">${ICON.version}</a>`}<button class="icon-btn fav-btn" data-act="fav" aria-pressed="${isFav(c.id)}" aria-label="${isFav(c.id) ? 'Tirar das favoritas' : 'Favoritar'}">${isFav(c.id) ? ICON.heartOn : ICON.heart}</button></span></div>
+      <span class="ch-acts">${c.custom ? `<a class="icon-btn ver-btn" href="#/editar/${c.id}" aria-label="Editar receita" title="Editar receita">${ICON.edit}</a>` : `<a class="icon-btn ver-btn" href="#/versao/${c.id}" aria-label="Criar minha versão" title="Criar minha versão">${ICON.version}</a>`}<button class="icon-btn share-btn" data-act="share" aria-label="Compartilhar receita" title="Compartilhar receita">${ICON.share}</button><button class="icon-btn fav-btn" data-act="fav" aria-pressed="${isFav(c.id)}" aria-label="${isFav(c.id) ? 'Tirar das favoritas' : 'Favoritar'}">${isFav(c.id) ? ICON.heartOn : ICON.heart}</button></span></div>
     <div class="rhero" style="background:${tint(toneOf(c), .22)}" aria-hidden="true">${illus(c, c.scale==='forma' ? st.top : null)}</div>
     <div class="ch-title"><h1>${esc(title(c))}</h1>${c.desc ? `<p>${esc(c.desc)}</p>` : ''}</div>
     ${facts}
@@ -1156,6 +1157,7 @@ function bindRecipe(c){
     }
     switch(b.dataset.act){
       case 'fav': askFav(c); break;
+      case 'share': shareRecipe(c); break;
       case 'pan': openPanSheet(c); break;
       case 'top': openTopSheet(c); break;
       case 'plan': openPlanSheet(c); break;
@@ -1213,9 +1215,34 @@ function openTopSheet(c){
     el.addEventListener('click', e=>{ const b = e.target.closest('[data-top]'); if(!b) return; st.top = b.dataset.top; save(); closeSheet() });
   }, {label:'Cobertura', onClose:refresh});
 }
-function shareText(txt){
+function shareText(txt, done='Lista copiada'){
   if(navigator.share) navigator.share({text:txt}).catch(()=>{});
-  else if(navigator.clipboard) navigator.clipboard.writeText(txt).then(()=>toast('Lista copiada'));
+  else if(navigator.clipboard) navigator.clipboard.writeText(txt).then(()=>toast(done));
+}
+/* Compartilhar receita: texto pronto para WhatsApp, Mensagens ou Notas, com as quantidades
+   da porção ou forma escolhida. Receitas do app levam link; as próprias, não (só existem neste aparelho). */
+const untag = h => String(h).replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
+function recipeText(c){
+  const cc = calc(c), top = topOf(c), L = [];
+  const line = (i, k) => { const r = fmt(i, k), q = untag(qMain(i, r)); return `• ${i.n}${i.opt ? ' (opcional)' : ''}${q ? ': ' + q : ''}` };
+  L.push(title(c));
+  const meta = [c.scale==='forma' ? 'Forma ' + lowerFirst(cc.pan.n) : servesTxt(c, cc.serves), minTxt(totalMin(c, cc, top))];
+  if(c.scale==='forma' || c.oven) meta.push(`forno ${cc.dial} °C`);
+  const nu = nutri(c); if(nu) meta.push(`${nu.kcal} kcal por ${nu.per}`);
+  L.push(meta.join(' · '));
+  if(c.desc) L.push('', c.desc);
+  L.push('', c.scale==='forma' ? 'Massa' : 'Ingredientes', ...c.ing.map(i=>line(i, cc.f)));
+  if(top && top.ing.length) L.push('', 'Cobertura: ' + lowerFirst(top.name), ...top.ing.map(i=>line(i, cc.ft)));
+  const steps = buildSteps(c, cc, top).filter(x=>x.ph!=='Antes de começar');
+  L.push('', 'Preparo', ...steps.map((x, n)=>`${n+1}. ${x.t}: ${untag(x.d)}`));
+  if(c.tips && c.tips.length) L.push('', 'Para acertar', ...c.tips.map(t=>'• ' + t));
+  if(!c.custom) L.push('', location.origin + location.pathname + '#/r/' + c.id);
+  return L.join('\n');
+}
+function shareRecipe(c){
+  const text = recipeText(c);
+  if(navigator.share) navigator.share({title:title(c), text}).catch(()=>{});
+  else if(navigator.clipboard) navigator.clipboard.writeText(text).then(()=>toast('Receita copiada'));
 }
 
 /* =========================================================

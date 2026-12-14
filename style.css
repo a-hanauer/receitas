@@ -631,6 +631,8 @@ body.cookbar-on .spacer{height:220px}
 .cook-acts+.uses,.cook-acts+.timer{margin-top:16px}
 .ver-btn{color:var(--muted)}
 .ver-btn svg{width:21px;height:21px}
+.share-btn{color:var(--muted)}
+.share-btn svg{width:21px;height:21px}
 html,body{max-width:100%;overflow-x:clip}
 .today-add{margin-top:2px}
 .cake-list+.today-add{border-top:0}
