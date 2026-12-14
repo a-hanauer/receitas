@@ -1492,7 +1492,7 @@ function renderSettings(){
     </div></section>
 
     <section class="set-sec"><h2>Preparo</h2><div class="card">
-      <div class="set-row"><span class="t"><b>Manter a tela ligada</b><small>Durante o modo preparo.</small></span>${sw('wake', DB.prefs.wake, 'Manter a tela ligada')}</div>
+      <div class="set-row"><span class="t"><b>Manter a tela ligada</b><small>${'wakeLock' in navigator ? 'Durante o modo preparo.' : `Este iPhone não permite: ${WAKE_TIP}.`}</small></span>${sw('wake', DB.prefs.wake, 'Manter a tela ligada')}</div>
       <div class="set-row"><span class="t"><b>Medidas caseiras</b><small>Mostra xícaras e colheres ao lado dos gramas.</small></span>${sw('homeunits', DB.prefs.home, 'Mostrar medidas caseiras')}</div>
     </div></section>
 
@@ -2040,20 +2040,46 @@ function beep(){
     g.gain.setValueAtTime(0, t+d); g.gain.linearRampToValueAtTime(.35, t+d+.02); g.gain.exponentialRampToValueAtTime(.001, t+d+.18);
     o.connect(g).connect(ac.destination); o.start(t+d); o.stop(t+d+.2) });
 }
+/* Vibração. O Safari do iPhone não tem navigator.vibrate; no iOS 18 ou mais novo, alternar um
+   <input switch> gera um toque do motor de vibração. Em versões antigas não faz nada. */
+let hapticEl = null;
+function haptic(n){
+  n = n || 1;
+  if(navigator.vibrate){ navigator.vibrate([].concat(...Array(n).fill([220,140]))); return }
+  try{
+    if(!hapticEl){
+      hapticEl = document.createElement('label'); hapticEl.setAttribute('aria-hidden', 'true');
+      hapticEl.style.cssText = 'position:fixed;left:-200px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
+      hapticEl.innerHTML = '<input type="checkbox" switch tabindex="-1">';
+      document.body.appendChild(hapticEl);
+    }
+    for(let i = 0; i < n; i++) setTimeout(()=>hapticEl.click(), i*180);
+  }catch(e){}
+}
 function ring(k, T){
   const c = REC(T.cake), el = $('#ring');
   el.innerHTML = `${c ? swatch(c,'lg') : ''}<h2>${esc(T.label)}</h2><p>Tempo esgotado. ${T.bake ? 'Confira o ponto.' : 'Siga para o próximo passo.'}</p>
     <button data-r="ok">Ok</button>${T.bake ? '<button data-r="add">Mais 5 minutos</button>' : ''}`;
-  el.hidden = false; beep(); clearInterval(ringing); let n = 0;
-  ringing = setInterval(()=>{ beep(); if(++n > 40) stopRing() }, 1500);
-  if(navigator.vibrate) navigator.vibrate([300,150,300]);
+  el.hidden = false; beep(); haptic(3); clearInterval(ringing); let n = 0;
+  ringing = setInterval(()=>{ beep(); haptic(3); if(++n > 40) stopRing() }, 1500);
   el.onclick = e=>{ const b = e.target.closest('button'); if(!b) return;
     if(b.dataset.r==='add'){ T.end = Date.now() + 300e3; T.total += 300; T.rung = false; save(); tick(); clockAlarm(300) }
     stopRing(); if(COOK) drawCook() };
 }
 function stopRing(){ clearInterval(ringing); ringing = null; $('#ring').hidden = true }
 async function requestWake(){
-  try{ if('wakeLock' in navigator && !wakeLock){ wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', ()=>{ wakeLock = null }) } }catch(e){ wakeLock = null }
+  try{
+    if(!('wakeLock' in navigator)) throw new Error('sem wakeLock');
+    if(!wakeLock){ wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', ()=>{ wakeLock = null }) }
+  }catch(e){ wakeLock = null; wakeHint() }
+}
+/* Sem como manter a tela acesa (iOS antigo ou recusa do sistema): avisa uma vez por sessão. */
+const WAKE_TIP = 'desligue o Bloqueio Automático em Ajustes > Tela e Brilho';
+let WAKE_HINTED = false;
+function wakeHint(){
+  if(WAKE_HINTED || !COOK || document.visibilityState!=='visible') return;
+  WAKE_HINTED = true;
+  toast(`A tela pode apagar durante o preparo. Para evitar, ${WAKE_TIP}.`, null, 7000);
 }
 function releaseWake(){ if(wakeLock){ wakeLock.release().catch(()=>{}); wakeLock = null } }
 document.addEventListener('visibilitychange', ()=>{
