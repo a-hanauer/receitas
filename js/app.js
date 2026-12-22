@@ -15,6 +15,7 @@ function normalize(){
   DB.cakes = DB.cakes || {};
   DB.prefs = Object.assign({home:true, wake:true, alarm:false}, DB.prefs || {});
   DB.prefs.oven = Object.assign({time:0, temp:0, fan:false, changedAt:0}, DB.prefs.oven || {});
+  if(!DB.prefs.mold || !(DB.prefs.mold.d > 0) || !(DB.prefs.mold.h > 0)) DB.prefs.mold = {d:MOLDS[0].d, h:MOLDS[0].h};
   DB.timers = DB.timers || {}; DB.custom = DB.custom || []; DB.history = DB.history || [];
   DB.plan = DB.plan || []; DB.extras = DB.extras || []; DB.bought = DB.bought || []; DB.favs = DB.favs || [];
   DB.market = Object.assign({to:null, undated:true}, DB.market || {});
@@ -151,15 +152,26 @@ function S(c){ if(!DB.cakes[c.id]) DB.cakes[c.id] = defState(c); const st = DB.c
 /* =========================================================
    CÁLCULO
    ========================================================= */
+/* Panetone: a forma define a massa crua de cada um, e os ingredientes saem do peso total. */
+const hasMold = c => c.unit==='panetone';
+const moldTxt = m => `${nf(m.d)}\u00a0×\u00a0${nf(m.h)}\u00a0cm`;
+const moldG = m => Math.round(Math.PI * m.d * m.d / 4 * m.h * MOLD_G_ML / 5) * 5;
+const kgTxt = g => g >= 1000 ? (g/1000).toLocaleString('pt-BR', {maximumFractionDigits:2}) + ' kg' : nf(Math.round(g)) + ' g';
+const UNIT_G = {g:1, ml:1, cc:5, cs:15};
+const doughG = c => c.ing.reduce((a,i)=>a + i.q * (i.u==='un' ? (i.p==='raspas_laranja' ? 3 : (NUT[i.p] || [])[2] || 0) : UNIT_G[i.u] || 0), 0);
 const scalable = i => i.u==='g' || i.u==='ml' || i.u==='un';
 function calc(c, cfg){
   cfg = cfg || SR(c);
   const O = DB.prefs.oven;
   if(c.scale!=='forma'){
-    const serves = Math.max(1, cfg.serves || c.serves), f = serves / c.serves;
+    const serves = Math.max(1, cfg.serves || c.serves), base = hasMold(c) ? doughG(c) : 0;
+    const mold = base ? DB.prefs.mold : null, each = mold ? moldG(mold) : 0;
+    const f = mold ? serves * each / base : serves / c.serves;
     let time = null, dial = null;
-    if(c.oven){ time = [Math.max(5, c.oven.bake[0] + O.time), Math.max(8, c.oven.bake[1] + O.time)]; dial = c.oven.temp - (O.fan ? 20 : 0) - O.temp }
-    return {f, ft:1, serves, pan:null, time, dial, fill:1};
+    // o tempo da receita é para panetones de 500 g; o tempo varia com a raiz do peso
+    const bk = c.oven && c.oven.bake.map(t=>mold ? Math.max(10, Math.round(t * Math.sqrt(each / 500) / 5) * 5) : t);
+    if(c.oven){ time = [Math.max(5, bk[0] + O.time), Math.max(8, bk[1] + O.time)]; dial = c.oven.temp - (O.fan ? 20 : 0) - O.temp }
+    return {f, ft:1, serves, mold, each, pan:null, time, dial, fill:1};
   }
   let pan = PAN(cfg.pan), f = pan.vol, fill = 1, suggested = null, baseIng = null;
   if(cfg.mode==='ing'){
@@ -190,10 +202,11 @@ function fmt(ing, k){
   if(ing.u==='cc' || ing.u==='cs'){ const v = Math.max(.25, Math.round(raw*4)/4); return {main: frac(v) + (v > 1 ? ' colheres de ' : ' colher de ') + (ing.u==='cc' ? 'chá' : 'sopa')} }
   if(ing.u==='xic'){ const v = Math.max(.25, Math.round(raw*4)/4); return {main: frac(v) + (v > 1.12 ? ' xícaras' : ' xícara')} }
   if(ing.u==='un'){
-    const step = ing.r || 1, n = Math.max(step, Math.round(raw/step)*step), txt = step < 1 ? frac(n, step) : nf(n);
+    const step = ing.r || 1, n = ing.byG ? Math.max(1, Math.ceil(raw - .25)) : Math.max(step, Math.round(raw/step)*step), txt = step < 1 ? frac(n, step) : nf(n);
     const out = {main: txt + ' ' + (n <= 1 ? (ing.s1 || ing.s) : ing.s), n, txt};
     if(ing.egg){
       const d = raw - n, conta = nf(Math.round(raw*10)/10);
+      if(ing.byG){ if(Math.abs(d) >= .1){ out.hint = `use ${nf(roundQ(raw*50))} g, já batidos`; out.main += ` (${out.hint})` } return out }
       if(d >= .25) out.hint = `Use grandes (conta: ${conta})`; else if(d <= -.25) out.hint = `Use médios (conta: ${conta})`;
     }
     return out;
@@ -216,6 +229,7 @@ function render_text(txt, c, cc, extra, uses){
   const use = (i, k) => { if(uses && !uses.some(u=>u.i===i)) uses.push({i, k}) };
   return txt.replace(/\{(\w+)\}/g, (m,id)=>{
     if(id==='time') return `<b class="q">${cc.time[0]} a ${cc.time[1]} min</b>`;
+    if(id==='divisao') return cc.serves > 1 ? `Pese a massa e divida em <b class="q">${cc.serves} partes de ${nf(Math.round(cc.f*doughG(c)/cc.serves/5)*5)} g</b>` : 'Use toda a massa em uma forma';
     const gm = /^g(\d+)$/.exec(id); if(gm) return `<b class="q">${Math.round(+gm[1]*cc.f/5)*5} g</b>`;
     let i = c.ing.find(x=>x.id===id); if(i){ use(i, cc.f); return inline(i, cc.f) }
     i = extra && extra.ing && extra.ing.find(x=>x.id===id); if(i){ use(i, cc.ft); return inline(i, cc.ft) }
@@ -848,7 +862,7 @@ function openPlanSheet(c, planId){
       <p class="sh-sub">Quando</p>
       <div class="chiprow">${[...new Set([...[...Array(14)].map((_,n)=>addDays(n)), ...(d.date && d.date >= todayIso() ? [d.date] : [])])].sort().map(x=>`<button class="chip" data-day="${x}" aria-pressed="${d.date===x}">${dayLabel(x)}</button>`).join('')}<button class="chip" data-day="" aria-pressed="${!d.date}">Sem data</button></div>
       <div class="card mt">${c.scale!=='forma'
-        ? `<div class="set-row"><span class="t"><b>Porções</b><small>A receita base rende ${servesTxt(c, c.serves)}.</small></span>
+        ? `<div class="set-row"><span class="t"><b>${hasMold(c) ? 'Quantidade' : 'Porções'}</b><small>${hasMold(c) ? moldTxt(DB.prefs.mold) : `A receita base rende ${servesTxt(c, c.serves)}.`}</small></span>
             <span class="stepper"><button data-sv="-1" ${d.serves <= 1 ? 'disabled' : ''} aria-label="Menos uma porção">−</button><span class="sv num">${servesTxt(c, d.serves)}</span><button data-sv="1" aria-label="Mais uma porção">+</button></span></div>`
         : `<div class="field"><label for="pl-pan">Forma</label><select id="pl-pan">${PANS.map(p=>`<option value="${p.id}" ${p.id===d.pan ? 'selected' : ''}>${p.n}</option>`).join('')}</select></div>
            <div class="field"><label for="pl-top">Cobertura</label><select id="pl-top">${TOPS.map(t=>`<option value="${t.id}" ${t.id===d.top ? 'selected' : ''}>${t.name}</option>`).join('')}</select></div>`}</div>
@@ -1081,7 +1095,7 @@ function renderRecipe(c){
   const facts = `${sl.length ? `<span class="sels">${sl.map(([k,l])=>`<i class="sel ${k}">${l}</i>`).join('')}</span>` : ''}
     <div class="rfacts">${fRows.filter(r=>r.length).map(r=>`<div class="rf-row">${r.join('')}</div>`).join('')}</div>
     ${nu ? `<p class="rf-cap">Valores estimados por ${nu.per}${c.scale==='forma' ? ' (forma 20×30 em 15 fatias)' : ''}.</p>` : ''}`;
-  let cfgCard;
+  let cfgCard = '';
   if(c.scale==='forma'){
     let panSub = '';
     if(st.mode==='ing' && st.amt && cc.baseIng){ const b = cc.baseIng; panSub = `Pelo que você tem: ${b.u==='un' ? nf(st.amt) + ' ' + lowerFirst(shortName(b.n)) : nf(st.amt) + ' ' + b.u + ' de ' + lowerFirst(shortName(b.n))}` }
@@ -1090,8 +1104,12 @@ function renderRecipe(c){
     cfgCard = `<div class="card cfg">
       <button class="cfg-row" data-act="pan"><span class="k">Forma</span><span class="v">${cc.pan.n}${panSub ? `<small>${esc(panSub)}</small>` : ''}</span>${ICON.chev}</button>${fitWarn}
       <button class="cfg-row" data-act="top"><span class="k">Cobertura</span><span class="v">${top.name}</span>${ICON.chev}</button></div>`;
-  } else cfgCard = '';
-  const pz = c.scale==='forma' ? '' : `<span class="stepper pz"><button data-sv="-1" ${cc.serves <= 1 ? 'disabled' : ''} aria-label="Menos uma porção">−</button><span class="sv num">${servesTxt(c, cc.serves)}</span><button data-sv="1" aria-label="Mais uma porção">+</button></span>`;
+  }
+  const step = `<span class="stepper pz"><button data-sv="-1" ${cc.serves <= 1 ? 'disabled' : ''} aria-label="Menos uma porção">−</button><span class="sv num">${servesTxt(c, cc.serves)}</span><button data-sv="1" aria-label="Mais uma porção">+</button></span>`;
+  if(cc.mold) cfgCard = `<div class="card cfg">
+      <div class="cfg-row"><span class="k">Quantidade</span><span class="v"></span>${step}</div>
+      <button class="cfg-row" data-act="mold"><span class="k">Forma</span><span class="v">${moldTxt(cc.mold)}<small>${kgTxt(cc.each)} de massa crua em cada, ${kgTxt(cc.each*cc.serves)}\u00a0no\u00a0total</small></span>${ICON.chev}</button></div>`;
+  const pz = c.scale==='forma' || cc.mold ? '' : step;
   const planCard = plans.length ? `<div class="plan-card"><span><b>No cardápio:</b> ${plans.map(p=>p.date ? dayLabel(p.date) : 'sem data').join('; ')}</span><button class="tbtn" data-act="editplan">Alterar</button></div>` : '';
 
   let body = '';
@@ -1101,7 +1119,7 @@ function renderRecipe(c){
       ${top && top.ing.length ? `<div class="grp">Cobertura <small>${top.name}</small></div>${top.ing.map(i=>haveRow('c', i, cc.ft, top.id)).join('')}` : ''}
       <p class="cap">O status vem da sua despensa. ${plans.length ? 'O que falta já está na lista de compras.' : 'Ao tocar em Vou fazer, o que falta vai para a lista de compras.'}</p>`;
   } else if(st.tab==='prep'){
-    body = `${c.scale==='forma' ? '' : `<div class="grp ing-h"><span>Quantidades para</span>${pz}</div>`}${noteCall(st.note)}<ol class="steps">${steps.map((x,n)=>`<li><span class="n">${n+1}</span><span class="ph">${x.ph}</span><h3>${esc(x.t)}</h3>${(a=>a.length > 1 ? `<ol class="acts">${a.map(t=>`<li>${t}</li>`).join('')}</ol>` : `<p>${x.d}</p>`)(splitActs(x.d))}${x.timer ? `<span class="t">${x.bake ? 'Timer de forno' : 'Timer'}: ${durLabel(x.timer)}</span>` : ''}</li>`).join('')}</ol>
+    body = `${!pz ? '' : `<div class="grp ing-h"><span>Quantidades para</span>${pz}</div>`}${noteCall(st.note)}<ol class="steps">${steps.map((x,n)=>`<li><span class="n">${n+1}</span><span class="ph">${x.ph}</span><h3>${esc(x.t)}</h3>${(a=>a.length > 1 ? `<ol class="acts">${a.map(t=>`<li>${t}</li>`).join('')}</ol>` : `<p>${x.d}</p>`)(splitActs(x.d))}${x.timer ? `<span class="t">${x.bake ? 'Timer de forno' : 'Timer'}: ${durLabel(x.timer)}</span>` : ''}</li>`).join('')}</ol>
       ${c.tips && c.tips.length ? `<div class="tips"><h3>Para acertar</h3><ul>${c.tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}`;
   } else {
     const h = hist(c.id).slice().reverse();
@@ -1112,7 +1130,7 @@ function renderRecipe(c){
       <h3 class="h3">Histórico</h3>
       ${h.length ? h.map(e=>`<div class="hist">
           <div class="h-top"><b>${new Date(e.at).toLocaleDateString('pt-BR',{day:'numeric',month:'short',year:'numeric'})}</b>${e.rating ? `<span class="mini-stars" aria-label="${e.rating} de 5">${'★'.repeat(e.rating)}<i>${'★'.repeat(5-e.rating)}</i></span>` : ''}</div>
-          <p class="cap">${e.pan ? 'Forma ' + lowerFirst(PAN(e.pan).n) : servesTxt(c, e.serves || '?')}${e.top && e.top!=='nenhuma' ? ', ' + lowerFirst(TOP(e.top).name) : ''}${e.actual ? `, forno ${e.actual} min` : ''}</p>
+          <p class="cap">${e.pan ? 'Forma ' + lowerFirst(PAN(e.pan).n) : servesTxt(c, e.serves || '?') + (e.mold ? `, forma ${moldTxt(e.mold)}` : '')}${e.top && e.top!=='nenhuma' ? ', ' + lowerFirst(TOP(e.top).name) : ''}${e.actual ? `, forno ${e.actual} min` : ''}</p>
           ${e.note ? `<p>${esc(e.note)}</p>` : ''}
           ${e.photo ? `<button class="h-ph" data-photo="${e.id}" aria-label="Ver foto"><img data-ph="${e.id}" alt=""></button>` : ''}
           <button class="tbtn sm" data-del="${e.id}">${CONFIRM===e.id ? 'Toque de novo para apagar' : 'Apagar'}</button></div>`).join('')
@@ -1163,6 +1181,7 @@ function bindRecipe(c){
       case 'fav': askFav(c); break;
       case 'share': shareRecipe(c); break;
       case 'pan': openPanSheet(c); break;
+      case 'mold': openMoldSheet(); break;
       case 'top': openTopSheet(c); break;
       case 'plan': openPlanSheet(c); break;
       case 'drop': abandonCook(c); refresh(); break;
@@ -1210,6 +1229,29 @@ function openPanSheet(c){
     });
   }, {label:'Forma', onClose:refresh});
 }
+/* Forma do panetone: uma só para todas as receitas de panetone */
+function openMoldSheet(){
+  const draw = el => {
+    const m = DB.prefs.mold;
+    el.querySelector('.sh-body').innerHTML = `
+      <div class="opts">${MOLDS.map((x,n)=>`<button class="opt" data-mold="${n}" aria-pressed="${x.d===m.d && x.h===m.h}"><span class="ot"><b>${x.n}</b><small>${x.n===moldTxt(x) ? '' : moldTxt(x) + ', '}${kgTxt(moldG(x))} de massa crua</small></span><span class="radio"></span></button>`).join('')}</div>
+      <p class="sh-sub">Outra medida</p>
+      <div class="card">
+        <div class="field"><label for="mold-d">Diâmetro</label><span class="amt"><input id="mold-d" inputmode="decimal" enterkeyhint="done" value="${numTxt(m.d)}"><span>cm</span></span></div>
+        <div class="field"><label for="mold-h">Altura</label><span class="amt"><input id="mold-h" inputmode="decimal" enterkeyhint="done" value="${numTxt(m.h)}"><span>cm</span></span></div>
+      </div>
+      <p class="cap">${kgTxt(moldG(m))} de massa crua em cada panetone. Vale para todas as receitas de panetone.</p>`;
+    [['d',5,30],['h',4,25]].forEach(([k,lo,hi])=>{
+      const i = el.querySelector('#mold-' + k);
+      i.onchange = ()=>{ const v = num(i.value); if(v >= lo && v <= hi){ DB.prefs.mold = Object.assign({}, DB.prefs.mold, {[k]:v}); save() } else toast(`Use uma medida entre ${lo} e ${hi} cm`); draw(el) };
+      i.onkeydown = e=>{ if(e.key==='Enter') i.blur() };
+    });
+  };
+  openSheet(`<div class="sh-head"><h2>Forma</h2><button class="sh-done" data-close>Pronto</button></div><div class="sh-body"></div>`, el=>{
+    draw(el);
+    el.addEventListener('click', e=>{ const b = e.target.closest('[data-mold]'); if(!b) return; const x = MOLDS[+b.dataset.mold]; DB.prefs.mold = {d:x.d, h:x.h}; save(); closeSheet() });
+  }, {label:'Forma', onClose:refresh});
+}
 function openTopSheet(c){
   const st = S(c), sugg = c.tops, rest = TOPS.map(t=>t.id).filter(id=>!sugg.includes(id));
   const row = id => { const t = TOP(id); return `<button class="opt" data-top="${id}" aria-pressed="${id===st.top}"><span class="ot"><b>${t.name}</b><small>${t.desc}</small></span><span class="radio"></span></button>` };
@@ -1228,9 +1270,9 @@ function shareText(txt, done='Lista copiada'){
 const untag = h => String(h).replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
 function recipeText(c){
   const cc = calc(c), top = topOf(c), L = [];
-  const line = (i, k) => { const r = fmt(i, k), q = untag(qMain(i, r)); return `• ${i.n}${i.opt ? ' (opcional)' : ''}${q ? ': ' + q : ''}` };
+  const line = (i, k) => { const r = fmt(i, k), q = untag(i.byG ? r.main : qMain(i, r)); return `• ${i.n}${i.opt ? ' (opcional)' : ''}${q ? ': ' + q : ''}` };
   L.push(title(c));
-  const meta = [c.scale==='forma' ? 'Forma ' + lowerFirst(cc.pan.n) : servesTxt(c, cc.serves), minTxt(totalMin(c, cc, top))];
+  const meta = [c.scale==='forma' ? 'Forma ' + lowerFirst(cc.pan.n) : servesTxt(c, cc.serves) + (cc.mold ? ` em forma de ${moldTxt(cc.mold)}` : ''), minTxt(totalMin(c, cc, top))];
   if(c.scale==='forma' || c.oven) meta.push(`forno ${cc.dial} °C`);
   const nu = nutri(c); if(nu) meta.push(`${nu.kcal} kcal por ${nu.per}`);
   L.push(meta.join(' · '));
@@ -1592,7 +1634,7 @@ function versionFrom(c){
     const n = i.opt ? `${i.n} (opcional)` : i.n; names[i.id] = n;
     return {id:i.id, n, n0:n, q: i.u==='pitada' ? 1 : Math.round(i.q*10)/10, u:i.u, s:i.s, s1:i.s1, r:i.r, cup:i.cup, sp:i.sp, each:i.each};
   });
-  const conv = list => (list||[]).map(s=>({t:s.t, d:s.d.replace(/\{(\w+)\}/g, (m,id)=>names[id] ? '[' + names[id] + ']' : /^g\d+$/.test(id) ? id.slice(1) + ' g' : m), timer:s.timer || 0}));
+  const conv = list => (list||[]).map(s=>({t:s.t, d:s.d.replace(/\{(\w+)\}/g, (m,id)=>names[id] ? '[' + names[id] + ']' : id==='divisao' ? 'Pese a massa e divida em partes iguais, uma para cada forma' : /^g\d+$/.test(id) ? id.slice(1) + ' g' : m), timer:s.timer || 0}));
   const d = {id:null, from:c.id, cat:c.cat, meals:[...c.meals], kinds:[...kindsOf(c)], name:c.name + ' (minha versão)', desc:c.desc, tone:c.tone, ing, steps:conv(c.steps), after:conv(c.after),
     tops:[...c.tops], tips:(c.tips || []).join('\n'), done:c.done, cool:c.cool, noLeaven:c.noLeaven};
   if(c.scale==='forma') Object.assign(d, {ref:'r2030', temp:c.temp, bake:[...c.bake], serves:4, time:60, oven:true});
@@ -1939,7 +1981,7 @@ function go(i){
 function openIngSheet(){
   const {c, cc, top} = COOK;
   openSheet(`<div class="sh-head"><h2>Ingredientes</h2><button class="sh-done" data-close>Pronto</button></div><div class="sh-body"></div>`, el=>{
-    const draw = () => { el.querySelector('.sh-body').innerHTML = `<p class="cap">${c.scale==='forma' ? 'Forma ' + lowerFirst(cc.pan.n) : servesTxt(c, cc.serves)}.</p>` + ingList(c, cc, top, S(c)) };
+    const draw = () => { el.querySelector('.sh-body').innerHTML = `<p class="cap">${c.scale==='forma' ? 'Forma ' + lowerFirst(cc.pan.n) : servesTxt(c, cc.serves) + (cc.mold ? `, forma de ${moldTxt(cc.mold)}` : '')}.</p>` + ingList(c, cc, top, S(c)) };
     draw();
     el.addEventListener('click', e=>{ const b = e.target.closest('button'); if(b && ingClick(b, c)) draw() });
   }, {label:'Ingredientes', onClose:()=>{ if(COOK) drawCook() }});
@@ -2020,7 +2062,7 @@ function openFinish(){
       if(f.dataset.fin==='skip') return finishCook(null);
       const ti = el.querySelector('#fin-t'), actual = ti ? Math.round(num(ti.value)) : 0, id = 'h' + uid();
       if(photo){ PH.put(id, photo).catch(()=>toast('A foto não foi salva')); if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{}) }
-      finishCook({id, photo: !!photo || undefined, at:Date.now(), cake:c.id, name:c.name, pan: cc.pan ? cc.pan.id : null, serves: cc.serves || null, top: top ? top.id : null, f:+cc.f.toFixed(3),
+      finishCook({id, photo: !!photo || undefined, at:Date.now(), cake:c.id, name:c.name, pan: cc.pan ? cc.pan.id : null, serves: cc.serves || null, mold: cc.mold || undefined, top: top ? top.id : null, f:+cc.f.toFixed(3),
         rating, note:el.querySelector('#fin-n').value.trim(), exp: cc.time ? [cc.time[0], cc.time[1]] : null, actual: actual > 0 ? actual : null});
     });
   }, {label:'Pronto'});

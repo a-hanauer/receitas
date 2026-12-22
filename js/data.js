@@ -20,6 +20,14 @@ const PANS = [
   {id:'f26',   n:'Com furo 26 cm',      shape:'tube', vol:1.2,  area:.85,  dt:8},
   {id:'ing',   n:'Bolo inglês 26×11 cm',shape:'loaf', vol:.55,  area:.48,  dt:12}
 ];
+/* Formas de panetone, em cm. A massa crua sai do volume: 0,4 g por ml, média entre as
+   forminhas de papel vendidas como 250 g (9×9) e 500 g (13,4×9,5). */
+const MOLDS = [
+  {d:11,   h:10,  n:'11 × 10 cm'},
+  {d:13.4, h:9.5, n:'Papel de 500 g'},
+  {d:9,    h:9,   n:'Papel de 250 g'}
+];
+const MOLD_G_ML = .4;
 const OVOS = {id:'ovos', n:'Ovos', u:'un', s:'ovos', s1:'ovo', egg:true};
 const SAL = {id:'sal', n:'Sal', q:1, u:'pitada', s:'de sal'};
 const FERM = q => ({id:'fermento', n:'Fermento químico em pó', q, u:'g', s:'de fermento', sp:12});
@@ -561,7 +569,7 @@ R({id:'pao-de-queijo', cat:'cafe', meals:['cafe','lanche'], name:'Pão de queijo
 /* Panetone: uma massa, dois recheios */
 const PANETONE_BASE_ING = [
   ['farinha',150,null,'para a esponja','farinha_esp'],['leite',100,'ml','morno, para a esponja','leite_esp'],
-  ['fermento_biologico',10,null,'1 sachê'],['acucar',10,null,'para a esponja','acucar_esp'],
+  ['fermento_biologico',10,null,'sachê de 10 g'],['acucar',10,null,'para a esponja','acucar_esp'],
   ['farinha',350,null,'de preferência para pães','farinha_massa'],['leite',100,'ml','morno, para a massa','leite_massa'],
   ['acucar',90],['ovos',3,null,'em temperatura ambiente'],['manteiga',120,null,'em temperatura ambiente, em cubos'],
   ['mel',20,null,'?de sabor suave'],['baunilha',1,'cc'],['raspas_laranja',1,null,'?'],['sal',1,'cc']
@@ -569,7 +577,7 @@ const PANETONE_BASE_ING = [
 const PANETONE_BASE_TIPS = [
   'A receita usa fermento biológico seco e fermentação longa no lugar do lievito madre italiano: é a versão caseira que funciona na cozinha brasileira.',
   'Farinha para pães, com mais proteína, deixa a massa mais firme e o miolo mais alto. Farinha comum também funciona, mas a massa fica mais mole.',
-  'Fermento biológico seco: 10 g é 1 sachê. Se usar fresco, use 30 g.',
+  'Fermento biológico seco: 10 g é 1 sachê. Se usar fresco, use o triplo do peso.',
   'Massa de panetone é grudenta de propósito. Unte as mãos e a bancada; farinha extra deixa o miolo seco.',
   'Esfriar de cabeça para baixo é o que mantém o miolo alto. Sem palitos, deixe esfriar deitado numa grade, virando a cada 30 minutos.',
   'No dia seguinte o panetone está no ponto: guarde em saco fechado e aqueça 5 minutos no forno baixo antes de servir.'
@@ -577,7 +585,7 @@ const PANETONE_BASE_TIPS = [
 function panetone(o){
   R({
     id:o.id, cat:'bolos', meals:['cafe','lanche'], kinds:['lan','sob'], name:o.name, desc:o.desc, serves:3, time:1440,
-    unit:'panetone', nutriServes:18, nutriLabel:'fatia',
+    unit:'panetone', nutriServes:18, nutriLabel:'fatia de 70 g',
     oven:{temp:180, bake:[35,45], pre:8},
     ing:[...PANETONE_BASE_ING, ...o.fill],
     steps:[
@@ -586,7 +594,7 @@ function panetone(o){
       {t:'Massa', d:'Bata {ovos} com {acucar}, {mel}, {baunilha} e as raspas de {raspas_laranja}. Junte a esponja, {farinha_massa}, {leite_massa} e {sal} e misture até formar uma massa. Sove na bancada ou na batedeira com gancho por 10 a 15 minutos, até ficar lisa. Junte {manteiga} aos poucos, sovando até incorporar: a massa fica elástica e ainda um pouco grudenta.', timer:1200},
       {t:'Recheio', d:o.mix},
       {t:'Primeira fermentação', d:'Cubra a tigela e deixe crescer até dobrar de volume. A massa de panetone é lenta: 2 a 3 horas em lugar morno. Para mais sabor, deixe 12 horas na geladeira e tire 1 hora antes de modelar.', timer:7200},
-      {t:'Modele', d:'Divida a massa em 3 partes de cerca de 500 g. Boleie cada uma com as mãos untadas e coloque nas forminhas de papel de 500 g, com a emenda para baixo. Sem forminha, use forma alta forrada com papel-manteiga, enchendo só até a metade.'},
+      {t:'Modele', d:'{divisao}. Com as mãos untadas, boleie cada parte e coloque na forma com a emenda para baixo. A massa crua ocupa menos da metade da altura. Se a forma for de metal, unte e forre com papel-manteiga antes.'},
       {t:'Segunda fermentação', d:'Cubra sem apertar e deixe crescer até a massa chegar a 2 cm da borda, cerca de 2 a 3 horas. Se a cozinha estiver fria, use o forno desligado com a luz acesa.', timer:9000},
       {t:'Prepare para assar', d:'Com uma tesoura ou lâmina molhada, faça uma cruz rasa no topo de cada panetone. Isso ajuda a massa a abrir por igual no forno.'}
     ],
@@ -598,24 +606,25 @@ function panetone(o){
     ],
     tips:[...PANETONE_BASE_TIPS, ...o.tips]
   });
+  RECIPES[RECIPES.length-1].ing.find(i=>i.egg).byG = true;
 }
 panetone({
   id:'panetone-frutas-cristalizadas',
   name:'Panetone de frutas cristalizadas',
-  desc:'O clássico de fermentação longa: frutas cristalizadas e uvas-passas, sem chocolate. Rende 3 panetones de 500 g.',
+  desc:'O clássico de fermentação longa: frutas cristalizadas e uvas-passas, sem chocolate.',
   fill:[['frutas_cristalizadas',200,null,'em cubos de 1 cm'],['uvas_passas',100,null,'?a gosto']],
   prep:{t:'Hidrate as frutas', d:'Pique {frutas_cristalizadas} em cubos de 1 cm, junte {uvas_passas} e cubra com água morna. Deixe 20 minutos, escorra e seque bem com papel-toalha. Fruta molhada afunda e deixa o miolo pesado.', timer:1200},
   mix:'Incorpore as frutas escorridas com as mãos untadas, só até distribuir. Não sove demais, para não machucar as frutas.',
-  tips:['Tradicionalmente as frutas são hidratadas em rum. Aqui, água morna resolve; se quiser, troque metade da água por cachaça.','Uvas-passas são opcionais; sem elas, aumente as frutas cristalizadas para 250 g.']
+  tips:['Tradicionalmente as frutas são hidratadas em rum. Aqui, água morna resolve; se quiser, troque metade da água por cachaça.','Uvas-passas são opcionais; sem elas, some metade do peso delas às frutas cristalizadas.']
 });
 panetone({
   id:'panetone-chocolate',
   name:'Panetone de chocolate',
-  desc:'A mesma massa tradicional, com gotas de chocolate meio amargo no lugar das frutas. Rende 3 panetones de 500 g.',
+  desc:'A mesma massa tradicional, com gotas de chocolate meio amargo no lugar das frutas.',
   fill:[['meio',200,null,'em gotas ou picado']],
   prep:{t:'Prepare o chocolate', d:'Pique {meio} em pedaços de 1 cm ou use gotas. Deixe em temperatura ambiente: chocolate muito gelado derrete de forma desigual na massa.'},
   mix:'Incorpore {meio} com as mãos untadas, só até distribuir. Não sove demais, para não amassar os pedaços.',
-  tips:['Chocolate meio amargo em gotas ou picado segura melhor o formato. Ao leite derrete demais e adoça.','Para um panetone mais escuro, troque 30 g da farinha por chocolate em pó 50% na massa.']
+  tips:['Chocolate meio amargo em gotas ou picado segura melhor o formato. Ao leite derrete demais e adoça.','Para um panetone mais escuro, troque 30 g de cada 500 g de farinha por chocolate em pó 50%.']
 });
 
 /* ---------- Básicos ---------- */
