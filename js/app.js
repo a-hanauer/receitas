@@ -2127,9 +2127,11 @@ function tick(){
   }, 250);
 }
 let ac = null, ringing = null;
+/* 'ambient' toca o alarme por cima da música de outros apps. 'playback' faria o iPhone parar a música.
+   Em troca, no modo silencioso o alarme não tem som: ficam a vibração e o aviso na tela. */
 function unlockAudio(){
   try{
-    if(navigator.audioSession) navigator.audioSession.type = 'playback';
+    if(navigator.audioSession) navigator.audioSession.type = 'ambient';
     ac = ac || new (window.AudioContext || window.webkitAudioContext)();
     if(ac.state==='suspended') ac.resume();
     const o = ac.createOscillator(), g = ac.createGain(); g.gain.value = 0; o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + .01);
