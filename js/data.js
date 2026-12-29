@@ -627,23 +627,24 @@ panetone({
   tips:['Chocolate meio amargo em gotas ou picado segura melhor o formato. Ao leite derrete demais e adoça.','Para um panetone mais escuro, troque 30 g de cada 500 g de farinha por chocolate em pó 50%.']
 });
 
-/* Banana bread em forma de muffin: 80 g de massa crua por cavidade */
-R({id:'banana-bread', cat:'bolos', meals:['cafe','lanche'], kinds:['lan','sob'], name:'Banana bread com gotas de chocolate', desc:'Em formas de muffin, com chocolate meio amargo. Úmido, feito numa tigela, sem batedeira.', serves:12, time:45,
-  unit:'muffin', nutriLabel:'muffin',
-  oven:{temp:180, bake:[20,25], pre:0},
-  ing:[['banana',300,null,'bem madura, sem casca'],['manteiga',90,null,'derretida'],['mascavo',120],['ovos',2],['baunilha',1,'cc'],['farinha',200],['fermento',10],['canela',1,'cc'],['sal',.5,'cc'],['meio',120,null,'em gotas']],
+/* Banana bread em forma de mini muffin (4,5 a 5 cm no topo): 25 g de massa crua por cavidade.
+   step: de quanto em quanto a quantidade muda, aqui uma forma de 12. */
+R({id:'banana-bread', cat:'bolos', meals:['cafe','lanche'], kinds:['lan','sob'], name:'Banana bread com gotas de chocolate', desc:'Em formas de mini muffin, com chocolate meio amargo. Úmido, feito numa tigela, sem batedeira.', serves:36, step:12, time:45,
+  unit:'mini muffin', nutriServes:9, nutriLabel:'porção de 4 mini muffins',
+  oven:{temp:180, bake:[11,14], pre:0},
+  ing:[['banana',300,null,'bem madura, sem casca'],['manteiga',90,null,'derretida'],['mascavo',120],['ovos',2],['baunilha',1,'cc'],['farinha',200],['fermento',10],['canela',1,'cc'],['sal',.5,'cc'],['meio',120,null,'em gotas pequenas']],
   steps:[
-    {t:'Prepare as formas', d:'Forre a forma de muffin com forminhas de papel ou unte cada cavidade com manteiga.'},
+    {t:'Prepare as formas', d:'Forre a forma de mini muffin com forminhas de papel ou unte cada cavidade com manteiga.'},
     {t:'Amasse a banana', d:'Numa tigela grande, amasse {banana} com um garfo até virar um purê com poucos pedaços.'},
     {t:'Misture os úmidos', d:'Junte {manteiga}, já morna, {mascavo}, {ovos} e {baunilha}. Mexa com um batedor de mão até ficar uniforme.'},
     {t:'Junte os secos', d:'Acrescente {farinha}, {fermento}, {canela} e {sal}. Mexa com uma espátula só até a farinha sumir.'},
     {t:'Gotas de chocolate', d:'Guarde um punhado das gotas para o topo. Misture o resto de {meio} na massa, com poucas voltas.'},
-    {t:'Encha as formas', d:'Ponha cerca de 80 g de massa em cada cavidade, até uns 3/4 da altura, e espalhe por cima as gotas separadas.'}],
+    {t:'Encha as formas', d:'Ponha cerca de 25 g de massa em cada cavidade, até uns 3/4 da altura, e espalhe por cima as gotas separadas.'}],
   done:'Estão prontos quando o topo dourar e voltar ao toque. O palito no centro sai sem massa crua; chocolate derretido não conta.',
   after:[
     {t:'Deixe firmar', d:'Espere 5 minutos na forma. Saindo do forno, eles ainda quebram.', timer:300},
     {t:'Esfrie', d:'Passe para uma grade e deixe amornar. Na forma, o vapor umedece o fundo.', timer:900}],
-  tips:['Use bananas com a casca cheia de pintas pretas: são mais doces e perfumadas.','Mexer demais depois da farinha deixa o muffin borrachudo.','Sem gotas, pique uma barra de chocolate meio amargo em pedaços de até 1 cm.','Se sobrar cavidade vazia na forma, ponha um pouco de água nela para assar por igual.','Duram 3 dias em pote fechado. Congelam por até 3 meses; aqueça 30 segundos no micro-ondas.']});
+  tips:['Use bananas com a casca cheia de pintas pretas: são mais doces e perfumadas.','Mexer demais depois da farinha deixa o muffin borrachudo.','Sem gotas pequenas, pique uma barra de chocolate meio amargo em pedaços de até 5 mm.','Se a massa não couber de uma vez, asse em levas e deixe a forma esfriar antes de encher de novo.','Em forma de muffin comum, com 7 cm no topo: 80 g de massa em cada, 20 a 25 minutos. A receita para 36 mini rende 12.','Duram 3 dias em pote fechado. Congelam por até 3 meses; aqueça 30 segundos no micro-ondas.']});
 
 /* ---------- Básicos ---------- */
 /* ---------- Carne ---------- */

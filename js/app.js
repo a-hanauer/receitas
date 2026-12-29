@@ -28,6 +28,11 @@ function normalize(){
     if(!old.length) SEED.forEach(p=>{ DB.pantry[p] = {q:null} });
   }
   delete DB.prefs.pantry; delete DB.prefs.qty; delete DB.prefs.pantryOpen; delete DB.prefs.qtyOpen;
+  // o banana bread passou de muffin comum para mini: a mesma massa rende o triplo
+  if(!DB.prefs.bbMini){
+    [DB.cakes['banana-bread'], ...DB.plan.filter(x=>x.rid==='banana-bread'), ...DB.history.filter(x=>x.cake==='banana-bread')].forEach(x=>{ if(x && x.serves) x.serves *= 3 });
+    DB.prefs.bbMini = true;
+  }
   if(DB.shop){ (DB.shop.items||[]).forEach(id=>{ if(!DB.plan.some(x=>x.rid===id)) DB.plan.push({id:uid(), rid:id, date:null, meal:null}) }); delete DB.shop }
 }
 normalize();
@@ -460,6 +465,7 @@ const MEALN = Object.fromEntries(MEALS);
 const MEAL_IDX = k => { const i = MEALS.findIndex(m=>m[0]===k); return i < 0 ? 9 : i };
 function nowMeal(){ const h = new Date().getHours(); return h < 10 ? 'cafe' : h < 15 ? 'almoco' : h < 18 ? 'lanche' : 'janta' }
 function guessMeal(c){ const n = nowMeal(); return c.meals.includes(n) ? n : c.meals[0] }
+const stepOf = c => c.step || 1;
 function servesTxt(c, n){
   if(c.unit) return `${n} ${n===1 ? c.unit : c.unit + 's'}`;
   return `${n} ${n===1 ? 'porção' : 'porções'}`;
@@ -863,7 +869,7 @@ function openPlanSheet(c, planId){
       <div class="chiprow">${[...new Set([...[...Array(14)].map((_,n)=>addDays(n)), ...(d.date && d.date >= todayIso() ? [d.date] : [])])].sort().map(x=>`<button class="chip" data-day="${x}" aria-pressed="${d.date===x}">${dayLabel(x)}</button>`).join('')}<button class="chip" data-day="" aria-pressed="${!d.date}">Sem data</button></div>
       <div class="card mt">${c.scale!=='forma'
         ? `<div class="set-row"><span class="t"><b>${hasMold(c) ? 'Quantidade' : 'Porções'}</b><small>${hasMold(c) ? moldTxt(DB.prefs.mold) : `A receita base rende ${servesTxt(c, c.serves)}.`}</small></span>
-            <span class="stepper"><button data-sv="-1" ${d.serves <= 1 ? 'disabled' : ''} aria-label="Menos uma porção">−</button><span class="sv num">${servesTxt(c, d.serves)}</span><button data-sv="1" aria-label="Mais uma porção">+</button></span></div>`
+            <span class="stepper"><button data-sv="-1" ${d.serves <= stepOf(c) ? 'disabled' : ''} aria-label="Menos uma porção">−</button><span class="sv num">${servesTxt(c, d.serves)}</span><button data-sv="1" aria-label="Mais uma porção">+</button></span></div>`
         : `<div class="field"><label for="pl-pan">Forma</label><select id="pl-pan">${PANS.map(p=>`<option value="${p.id}" ${p.id===d.pan ? 'selected' : ''}>${p.n}</option>`).join('')}</select></div>
            <div class="field"><label for="pl-top">Cobertura</label><select id="pl-top">${TOPS.map(t=>`<option value="${t.id}" ${t.id===d.top ? 'selected' : ''}>${t.name}</option>`).join('')}</select></div>`}</div>
       <p class="cap">${s.ok ? 'Você tem tudo em casa.' : `${pl ? 'Na lista de compras' : 'Vão para a lista de compras'}: ${esc(join(missNames(s)))}.`}</p>
@@ -879,7 +885,7 @@ function openPlanSheet(c, planId){
     el.addEventListener('click', e=>{
       const b = e.target.closest('button'); if(!b) return;
       if(b.dataset.day!=null){ d.date = b.dataset.day || null; commit(); draw(el) }
-      else if(b.dataset.sv){ d.serves = Math.max(1, d.serves + +b.dataset.sv); commit(); draw(el) }
+      else if(b.dataset.sv){ d.serves = Math.max(stepOf(c), d.serves + b.dataset.sv * stepOf(c)); commit(); draw(el) }
       else if(b.dataset.pl==='save'){
         DB.plan.push(Object.assign({id:uid(), rid:c.id}, d));
         save(); closeSheet(true); refresh();
@@ -1105,7 +1111,7 @@ function renderRecipe(c){
       <button class="cfg-row" data-act="pan"><span class="k">Forma</span><span class="v">${cc.pan.n}${panSub ? `<small>${esc(panSub)}</small>` : ''}</span>${ICON.chev}</button>${fitWarn}
       <button class="cfg-row" data-act="top"><span class="k">Cobertura</span><span class="v">${top.name}</span>${ICON.chev}</button></div>`;
   }
-  const step = `<span class="stepper pz"><button data-sv="-1" ${cc.serves <= 1 ? 'disabled' : ''} aria-label="Menos uma porção">−</button><span class="sv num">${servesTxt(c, cc.serves)}</span><button data-sv="1" aria-label="Mais uma porção">+</button></span>`;
+  const step = `<span class="stepper pz"><button data-sv="-1" ${cc.serves <= stepOf(c) ? 'disabled' : ''} aria-label="Menos uma porção">−</button><span class="sv num">${servesTxt(c, cc.serves)}</span><button data-sv="1" aria-label="Mais uma porção">+</button></span>`;
   if(cc.mold) cfgCard = `<div class="card cfg">
       <div class="cfg-row"><span class="k">Quantidade</span><span class="v"></span>${step}</div>
       <button class="cfg-row" data-act="mold"><span class="k">Forma</span><span class="v">${moldTxt(cc.mold)}<small>${kgTxt(cc.each)} de massa crua em cada, ${kgTxt(cc.each*cc.serves)}\u00a0no\u00a0total</small></span>${ICON.chev}</button></div>`;
@@ -1171,7 +1177,7 @@ function bindRecipe(c){
     if(b.dataset.sub){ ingClick(b,c); return refresh() }
     if(b.dataset.photo){ const im = b.querySelector('img'); if(im && im.src) viewPhoto(im.src); return }
     if(b.dataset.tab){ st.tab = b.dataset.tab; CONFIRM = null; save(); return refresh() }
-    if(b.dataset.sv){ st.serves = Math.max(1, (st.serves || c.serves) + +b.dataset.sv); save(); return refresh() }
+    if(b.dataset.sv){ st.serves = Math.max(stepOf(c), (st.serves || c.serves) + b.dataset.sv * stepOf(c)); save(); return refresh() }
     if(b.dataset.del){
       if(CONFIRM===b.dataset.del){ DB.history = DB.history.filter(e=>e.id!==b.dataset.del); PH.del(b.dataset.del).catch(()=>{}); CONFIRM = null; toast('Registro apagado') }
       else CONFIRM = b.dataset.del;

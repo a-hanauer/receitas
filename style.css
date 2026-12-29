@@ -834,7 +834,7 @@ body:has(#cook:not([hidden])) .nav-edge{display:none}
 .ing-h{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px}
 .stepper.pz{align-items:center;gap:2px}
 .stepper.pz button{width:36px;height:36px;border-radius:18px;font-size:18px}
-.stepper.pz .sv{min-width:78px;text-align:center;font-size:15px;font-weight:600}
+.stepper.pz .sv{min-width:78px;padding:0 6px;text-align:center;font-size:15px;font-weight:600}
 /* um só estado "ligado" para chips; visões trocam no controle segmentado */
 .chip[aria-pressed=true],.fchip[aria-pressed=true]:not(.now):not(.fv){background:var(--acc-soft);border-color:color-mix(in srgb,var(--acc) 28%,transparent);color:var(--acc);font-weight:650}
 .pseg{margin-top:10px}
@@ -888,4 +888,4 @@ body:has(#cook:not([hidden])) .nav-edge{display:none}
 /* linha sem toque próprio dentro do cartão (quantidade de panetones) */
 div.cfg-row:active{background:none}
 .cfg-row .stepper.pz{gap:4px}
-.cfg-row .stepper.pz .sv{min-width:108px}
+.cfg-row .stepper.pz .sv{min-width:108px;padding:0}
