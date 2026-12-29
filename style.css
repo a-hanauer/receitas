@@ -322,8 +322,6 @@ b.q{color:var(--ink);font-weight:650;font-variant-numeric:tabular-nums;white-spa
 .ring p{max-width:28ch;margin:0 0 30px;font-size:19px;opacity:.85}
 .ring button{height:56px;padding:0 34px;border:0;border-radius:28px;background:var(--bg);color:var(--ink);font-size:18px;font-weight:700}
 .ring button+button{margin-top:12px;border:1.5px solid var(--bg);background:transparent;color:var(--bg)}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.9}}
-.ring{animation:pulse 1.2s ease-in-out infinite}
 .toast{position:fixed;left:50%;top:calc(56px + var(--safe-t));z-index:50;max-width:calc(100% - 40px);padding:10px 16px;border-radius:20px;background:var(--ink);color:var(--bg);font-size:15px;transform:translateX(-50%)}
 
 /* ---------- v3: abas, cardápio, despensa ---------- */
@@ -834,7 +832,7 @@ body.tabs-on .cta-bar{bottom:0;padding-bottom:calc(14px + var(--safe-b))}
 .segs i,.segs i.cur{height:7px;border-radius:4px}.segs i.cur{background:var(--btn)}
 .mini{margin:12px 20px 0}
 .mini button{height:44px;border-radius:12px;background:var(--hl);color:var(--on-hl);font-size:15px}
-.cook-body{padding:22px 20px 20px}
+.cook-body{margin-top:8px;padding:16px 20px 20px;-webkit-mask:linear-gradient(transparent,#000 14px);mask:linear-gradient(transparent,#000 14px)}
 .cook-body h2{display:block;margin:0 0 12px;color:var(--acc);font-size:44px;line-height:1.02;letter-spacing:-.01em;font-weight:400;text-wrap:balance}
 .cook-body>p.cook-d{color:var(--ink);font-size:21px;font-weight:500;line-height:1.4}
 .act{color:var(--ink);font-size:20px;font-weight:500;line-height:1.38;padding:9px 0}
@@ -863,7 +861,9 @@ body.tabs-on .cta-bar{bottom:0;padding-bottom:calc(14px + var(--safe-b))}
 .cook-nav .btn:disabled{opacity:.4}
 .st-n,.box{border-radius:9px}
 .st-row.cur .st-n{color:#fff}
+@keyframes alarme{50%{background-color:#A81B12}}
 .ring{background:var(--btn);color:#fff}
+@media (prefers-reduced-motion:no-preference){.ring{animation:alarme 1.2s ease-in-out infinite}}
 .ring h2{font-size:42px}
 .ring button{border-radius:14px;background:#fff;color:#2A1512}
 .ring button+button{border-color:#fff;color:#fff}
