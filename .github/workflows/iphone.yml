@@ -12,11 +12,15 @@ concurrency:
   cancel-in-progress: true
 jobs:
   simulador:
-    runs-on: xcode-27
+    strategy:
+      fail-fast: false
+      matrix:
+        maquina: [xcode-27, macos-26]
+    runs-on: ${{ matrix.maquina }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
       - run: npm ci && npm run preparar
@@ -32,8 +36,8 @@ jobs:
       - name: Abrir no simulador
         working-directory: iphone
         run: bash simulador.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: capturas
+          name: capturas-${{ matrix.maquina }}
           path: iphone/capturas
