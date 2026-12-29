@@ -158,7 +158,7 @@ actor Alarmes {
     }
 
     func marcar(_ chave: String, para fim: Date, titulo: String) async throws -> String {
-        await cancelar(chave)
+        cancelar(chave)
         guard fim > Date() else { return Alarmes.estado }
         if #available(iOS 26.0, *) {
             guard try await AlarmManager.shared.requestAuthorization() == .authorized else { return "negado" }
