@@ -3,7 +3,8 @@
 // para oferecer "Atualizar". Não precisa subir versão a cada publicação: a conferência é
 // pelo conteúdo. Mude CACHE só se a lista de arquivos ou a lógica abaixo mudar de forma incompatível.
 const CACHE = 'receitas';
-const FILES = ['./', './index.html', './style.css', './js/data.js', './js/illus.js', './js/app.js', './js/tabbar.js',
+const FILES = ['./', './index.html', './style.css', './js/data.js', './js/illus.js', './js/arte.js', './js/app.js', './js/tabbar.js',
+  './fontes/caprasimo.woff2', './fontes/figtree.woff2',
   './manifest.webmanifest', './icon-180.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
