@@ -3,9 +3,11 @@
    ESTADO (localStorage, só neste aparelho)
    ========================================================= */
 const KEY = 'fornada:v1';
+/* Versão da App Store: ponte com o iPhone (iphone/nativo.js). No app web é null. */
+const NAT = window.NATIVO || null;
 let DB = load();
 function load(){ try{ return JSON.parse(localStorage.getItem(KEY)) || {} }catch(e){ return {} } }
-function save(){ try{ localStorage.setItem(KEY, JSON.stringify(DB)) }catch(e){} }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(DB)) }catch(e){} if(NAT) NAT.salvar(DB) }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
 /* itens de casa da lista de compras */
 const HOUSE = [['limp','Limpeza'],['hig','Higiene'],['out','Outros']];
@@ -1271,7 +1273,8 @@ function openTopSheet(c){
   }, {label:'Cobertura', onClose:refresh});
 }
 function shareText(txt, done='Lista copiada'){
-  if(navigator.share) navigator.share({text:txt}).catch(()=>{});
+  if(NAT) NAT.compartilhar(txt);
+  else if(navigator.share) navigator.share({text:txt}).catch(()=>{});
   else if(navigator.clipboard) navigator.clipboard.writeText(txt).then(()=>toast(done));
 }
 /* Compartilhar receita: texto pronto para WhatsApp, Mensagens ou Notas, com as quantidades
@@ -1291,12 +1294,13 @@ function recipeText(c){
   const steps = buildSteps(c, cc, top).filter(x=>x.ph!=='Antes de começar');
   L.push('', 'Preparo', ...steps.map((x, n)=>`${n+1}. ${x.t}: ${untag(x.d)}`));
   if(c.tips && c.tips.length) L.push('', 'Para acertar', ...c.tips.map(t=>'• ' + t));
-  if(!c.custom) L.push('', location.origin + location.pathname + '#/r/' + c.id);
+  if(!c.custom && !NAT) L.push('', location.origin + location.pathname + '#/r/' + c.id);
   return L.join('\n');
 }
 function shareRecipe(c){
   const text = recipeText(c);
-  if(navigator.share) navigator.share({title:title(c), text}).catch(()=>{});
+  if(NAT) NAT.compartilhar(text);
+  else if(navigator.share) navigator.share({title:title(c), text}).catch(()=>{});
   else if(navigator.clipboard) navigator.clipboard.writeText(text).then(()=>toast('Receita copiada'));
 }
 
@@ -1522,7 +1526,28 @@ function openBuySheet(){
 /* =========================================================
    AJUSTES (+ backup)
    ========================================================= */
-let CONFIRM_HIST = false, CONFIRM_IMPORT = false, EXPORTED = '';
+let CONFIRM_HIST = false, CONFIRM_IMPORT = false, EXPORTED = '', ARQUIVO = null;
+const ALARME_TXT = {sistema:'Toca com o app fechado, a tela bloqueada e no modo silencioso.', aviso:'Chega como notificação, com o app fechado ou a tela bloqueada.',
+  negado:'Desligado: o iPhone não tem permissão. Sem ela, o alarme só toca com o app aberto.', pendente:'O iPhone pede permissão no primeiro timer. Assim, ele toca com a tela bloqueada.'};
+function alarmeNativo(){
+  const neg = NAT.alarme==='negado';
+  return `<section class="set-sec"><h2>Alarme</h2><div class="card">
+      <div class="set-row"><span class="t"><b>Alarme dos timers</b><small>${ALARME_TXT[NAT.alarme]}</small></span></div>
+      <div class="howto"><button class="btn secondary block" data-act="${neg ? 'permitir' : 'testnat'}">${neg ? 'Permitir em Ajustes' : 'Testar (10 segundos)'}</button></div>
+    </div></section>`;
+}
+const privacidadeSec = () => `<section class="set-sec"><h2>Privacidade</h2><div class="card">
+      <div class="set-row"><span class="t"><b>Seus dados ficam neste iPhone</b><small>O app não tem cadastro, não envia dados e não usa anúncios nem rastreadores.</small></span>
+        <button class="tbtn" data-act="priv">Política</button></div>
+    </div></section>`;
+function privacidade(){
+  openSheet(`<div class="sh-head"><h2>Privacidade</h2><button class="sh-done" data-close>Fechar</button></div>
+    <div class="sh-body">
+      <p>O app não coleta dados. Receitas próprias, lista de compras, cardápio, histórico, fotos e ajustes ficam guardados só neste iPhone.</p>
+      <p>Se você usa o backup do iPhone, eles entram nesse backup, que é seu e da Apple.</p>
+      <p>A câmera e as fotos só são usadas quando você toca em Adicionar foto. O alarme só avisa o fim dos timers.</p>
+      <p>Nada é enviado, a não ser o que você mesmo compartilhar. Para apagar tudo, apague o app.</p></div>`, null, {label:'Privacidade'});
+}
 function renderSettings(){
   document.title = 'Ajustes';
   const O = DB.prefs.oven, sg = ovenSuggestion();
@@ -1543,7 +1568,7 @@ function renderSettings(){
       <div class="row"><button class="tbtn" data-act="sgok">Ajustar</button><button class="tbtn" data-act="sgno">Agora não</button></div></div>` : ''}
     <p class="cap">Ao concluir uma receita de forno, registre o tempo real: depois de duas vezes, o app sugere o ajuste.</p></section>
 
-    <section class="set-sec"><h2>Alarme</h2><div class="card">
+    ${NAT ? alarmeNativo() : `<section class="set-sec"><h2>Alarme</h2><div class="card">
       <div class="set-row"><span class="t"><b>Tocar também no Relógio</b><small>Para timers de 5 minutos ou mais. Toca com o app fechado ou a tela bloqueada.</small></span>${sw('alarm', DB.prefs.alarm, 'Tocar também no Relógio')}</div>
       <div class="howto">
         <ol>
@@ -1556,10 +1581,10 @@ function renderSettings(){
         <p class="cap">Ao iniciar um timer, o iPhone abre o Atalhos por um instante. Depois, volte ao app. Pausar aqui não pausa o Relógio.</p>
         <button class="btn secondary block" data-act="test">Testar (10 segundos)</button>
       </div>
-    </div></section>
+    </div></section>`}
 
     <section class="set-sec"><h2>Preparo</h2><div class="card">
-      <div class="set-row"><span class="t"><b>Manter a tela ligada</b><small>${'wakeLock' in navigator ? 'Durante o modo preparo.' : `Este iPhone não permite: ${WAKE_TIP}.`}</small></span>${sw('wake', DB.prefs.wake, 'Manter a tela ligada')}</div>
+      <div class="set-row"><span class="t"><b>Manter a tela ligada</b><small>${NAT || 'wakeLock' in navigator ? 'Durante o modo preparo.' : `Este iPhone não permite: ${WAKE_TIP}.`}</small></span>${sw('wake', DB.prefs.wake, 'Manter a tela ligada')}</div>
       <div class="set-row"><span class="t"><b>Medidas caseiras</b><small>Mostra xícaras e colheres ao lado dos gramas.</small></span>${sw('homeunits', DB.prefs.home, 'Mostrar medidas caseiras')}</div>
     </div></section>
 
@@ -1568,7 +1593,11 @@ function renderSettings(){
       <button class="btn secondary block" data-act="export">Gerar código de backup</button>
       ${EXPORTED ? `<textarea id="exp" readonly aria-label="Código de backup">${EXPORTED}</textarea>
         <div class="row2"><button class="btn secondary" data-act="copy">Copiar</button><button class="btn secondary" data-act="shareexp">Compartilhar</button></div>` : ''}
+      <p class="sh-sub" style="margin-top:22px">Com as fotos</p>
+      <p class="cap">O arquivo guarda tudo, inclusive as fotos do histórico. Serve para passar para outro iPhone.</p>
+      <button class="btn secondary block" data-act="${ARQUIVO ? 'arqshare' : 'arq'}">${ARQUIVO ? `Salvar arquivo (${ARQUIVO.n===1 ? '1 foto' : ARQUIVO.n + ' fotos'})` : 'Preparar arquivo'}</button>
       <p class="sh-sub" style="margin-top:22px">Restaurar</p>
+      <label class="btn secondary block arq-in">Abrir arquivo com fotos<input id="arq" type="file" accept=".txt,text/plain" aria-label="Abrir arquivo com fotos"></label>
       <textarea id="imp" placeholder="Cole aqui o código de backup" aria-label="Código para restaurar"></textarea>
       <p class="cap">Restaurar substitui todos os dados deste aparelho.</p>
       <button class="btn ${CONFIRM_IMPORT ? 'danger' : 'secondary'} block" data-act="import">${CONFIRM_IMPORT ? 'Toque de novo para substituir' : 'Restaurar dados'}</button>
@@ -1578,7 +1607,13 @@ function renderSettings(){
       <div class="set-row"><span class="t"><b>Histórico</b><small>${DB.history.length} ${DB.history.length===1 ? 'registro' : 'registros'}. Tudo fica salvo só neste aparelho.</small></span>
         ${DB.history.length ? `<button class="tbtn" data-act="clearhist">${CONFIRM_HIST ? 'Confirmar' : 'Apagar'}</button>` : ''}</div>
     </div></section>
+    ${NAT ? privacidadeSec() : ''}
   </div>`;
+  $('#arq').onchange = async e=>{
+    const f = e.target.files && e.target.files[0]; if(!f) return;
+    let d; try{ d = await lerArquivo(f) }catch(err){ toast('Este arquivo não é um backup do app'); return }
+    confirmaArquivo(d);
+  };
   const imp = $('#imp'); if(imp && IMPORT_DRAFT) imp.value = IMPORT_DRAFT;
   if(imp) imp.oninput = ()=>{ IMPORT_DRAFT = imp.value; if(CONFIRM_IMPORT){ CONFIRM_IMPORT = false; const b = $('[data-act=import]'); b.className = 'btn secondary block'; b.textContent = 'Restaurar dados' } };
   $('#app').onclick = async e=>{
@@ -1591,10 +1626,15 @@ function renderSettings(){
       case 'wake': DB.prefs.wake = !DB.prefs.wake; re(); break;
       case 'homeunits': DB.prefs.home = !DB.prefs.home; re(); break;
       case 'test': runShortcut(10); break;
+      case 'testnat': toast('O alarme toca em 10 segundos. Pode bloquear a tela.', null, 6000); NAT.testar().then(()=>refresh(), ()=>toast('Não deu para marcar o alarme')); break;
+      case 'permitir': NAT.ajustes(); break;
+      case 'priv': privacidade(); break;
       case 'sgok': applyOvenTime(O.time + sg); toast('Tempo de forno ajustado'); re(); break;
       case 'sgno': O.changedAt = Date.now(); re(); break;
       case 'clearhist': if(CONFIRM_HIST){ DB.history = []; PH.clear().catch(()=>{}); CONFIRM_HIST = false; toast('Histórico apagado') } else CONFIRM_HIST = true; re(); break;
       case 'export': EXPORTED = await exportCode(); refresh(); break;
+      case 'arq': b.disabled = true; b.textContent = 'Preparando…'; try{ ARQUIVO = await montarArquivo() }catch(err){ toast('Não deu para preparar o arquivo') } refresh(); break;
+      case 'arqshare': salvarArquivo(); break;
       case 'copy': try{ await navigator.clipboard.writeText(EXPORTED); toast('Código copiado') }catch(err){ const t = $('#exp'); t.select(); toast('Selecione e copie o código') } break;
       case 'shareexp': shareText(EXPORTED); break;
       case 'import': {
@@ -1634,8 +1674,52 @@ async function importCode(code){
   if(!obj || typeof obj!=='object' || !obj.prefs) throw new Error('shape');
   DB = obj; normalize(); invalidate(); save(); RQ.sort = SORTS_OK(DB.prefs.sort) || 'pad';
 }
+/* Backup em arquivo: os dados e as fotos do histórico num só .txt. Preparar e salvar são dois toques
+   porque o Safari só abre a folha de compartilhar logo depois de um toque. */
+const FMT = 'receitas-backup';
+const emTexto = blob => new Promise((ok, erro)=>{ const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => erro(r.error); r.readAsDataURL(blob) });
+async function montarArquivo(){
+  const fotos = {};
+  for(const h of DB.history.filter(x=>x.photo)){ const b = await PH.get(h.id).catch(()=>null); if(b) fotos[h.id] = await emTexto(b) }
+  return {n:Object.keys(fotos).length, texto:JSON.stringify({formato:FMT, v:1, db:Object.assign({}, DB, {timers:{}}), fotos})};
+}
+function salvarArquivo(){
+  const nome = `receitas-${isoDia()}.txt`;
+  if(NAT){ NAT.compartilharArquivo(nome, ARQUIVO.texto); return }
+  const f = new File([ARQUIVO.texto], nome, {type:'text/plain'});
+  if(navigator.canShare && navigator.canShare({files:[f]})){ navigator.share({files:[f]}).catch(()=>{}); return }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = nome; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 10e3);
+}
+const isoDia = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n=>String(n).padStart(2, '0')).join('-') };
+async function lerArquivo(f){
+  const o = JSON.parse(await f.text());
+  if(!o || o.formato!==FMT || !o.db || !o.db.prefs || !Array.isArray(o.db.history)) throw new Error('formato');
+  return o;
+}
+function confirmaArquivo(o){
+  const n = Object.keys(o.fotos || {}).length, h = o.db.history.length;
+  openSheet(`<div class="sh-head"><h2>Restaurar backup?</h2></div>
+    <div class="sh-body"><p>O arquivo tem ${h===1 ? '1 registro' : h + ' registros'} no histórico e ${n===1 ? '1 foto' : n + ' fotos'}. Ele substitui todos os dados deste aparelho.</p>
+      <button class="btn danger block" data-arq="ok">Substituir</button>
+      <button class="btn ghost block" data-arq="no">Cancelar</button></div>`, el=>{
+    el.addEventListener('click', async e=>{
+      const b = e.target.closest('[data-arq]'); if(!b) return;
+      if(b.dataset.arq==='no'){ closeSheet(true); refresh(); return }
+      el.querySelectorAll('button').forEach(x=>{ x.disabled = true });
+      let falhas = 0;
+      for(const [id, d] of Object.entries(o.fotos || {})){
+        try{ if(!/^data:image\//.test(d)) throw new Error('foto'); await PH.put(id, await (await fetch(d)).blob()) }catch(err){ falhas++ }
+      }
+      DB = o.db; DB.timers = {}; normalize(); invalidate(); save(); RQ.sort = SORTS_OK(DB.prefs.sort) || 'pad'; ARQUIVO = null; EXPORTED = '';
+      closeSheet(true); route();
+      toast(falhas ? `Dados restaurados. ${falhas===1 ? '1 foto não abriu' : falhas + ' fotos não abriram'}.` : 'Dados e fotos restaurados');
+    });
+  }, {label:'Restaurar backup'});
+}
 function runShortcut(secs){ location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(SHORTCUT) + '&input=text&text=' + Math.round(secs) }
-function clockAlarm(secs){ if(DB.prefs.alarm && secs >= ALARM_MIN){ runShortcut(secs); return true } return false }
+/* O atalho do Relógio só existe no app web; na App Store o alarme é do sistema. */
+const viaAtalho = () => !NAT && DB.prefs.alarm;
+function clockAlarm(secs){ if(viaAtalho() && secs >= ALARM_MIN){ runShortcut(secs); return true } return false }
 
 /* =========================================================
    EDITOR DE RECEITAS
@@ -1927,7 +2011,7 @@ function minimizeCook(){
 function timerBlock(key, s){
   const T = DB.timers[key], r = T ? remain(T) : s.timer, done = T && !T.paused && r <= 0;
   const state = !T ? 'idle' : T.paused ? 'paused' : done ? 'done' : 'run';
-  const add = s.bake ? 5 : 1, viaClock = DB.prefs.alarm && s.timer >= ALARM_MIN;
+  const add = s.bake ? 5 : 1, viaClock = viaAtalho() && s.timer >= ALARM_MIN;
   const b = (act, l, cls='') => `<button class="tb ${cls}" data-act="${act}">${l}</button>`;
   return `<div class="timer ${state}">
     ${state==='idle' ? `<button class="t-go" data-act="tstart"><span>${s.bake ? 'Iniciar forno' : 'Iniciar timer'}</span><b data-clock="${key}">${mm(r)}</b></button>`
@@ -1952,7 +2036,7 @@ function cookClick(e){
       unlockAudio();
       DB.timers[key] = {end:Date.now() + s.timer*1000, start:Date.now(), total:s.timer, label:s.t, cake:c.id, idx:COOK.idx, bake:!!s.bake};
       save(); drawCook(); tick(); clockAlarm(s.timer); break;
-    case 'tpause': T.paused = true; T.left = remain(T); save(); drawCook(); if(DB.prefs.alarm && T.total >= ALARM_MIN) toast('O timer do Relógio continua: pause lá também'); break;
+    case 'tpause': T.paused = true; T.left = remain(T); save(); drawCook(); if(viaAtalho() && T.total >= ALARM_MIN) toast('O timer do Relógio continua: pause lá também'); break;
     case 'tresume': T.paused = false; T.end = Date.now() + T.left*1000; T.rung = false; save(); drawCook(); tick(); break;
     case 'tadd': { const add = (s.bake ? 5 : 1)*60; T.end = Math.max(Date.now(), T.end) + add*1000; T.total += add; T.rung = false; T.paused = false; save(); drawCook(); tick(); clockAlarm(remain(T)); break }
     case 'treset': delete DB.timers[key]; save(); drawCook(); break;
@@ -2000,7 +2084,7 @@ function openIngSheet(){
   }, {label:'Ingredientes', onClose:()=>{ if(COOK) drawCook() }});
 }
 /* Fotos do histórico: ficam no IndexedDB (o localStorage tem uns 5 MB), uma por registro, pela id. */
-const PH = (()=>{
+const PH = NAT ? NAT.fotos : (()=>{
   let dbp = null;
   const db = () => dbp || (dbp = new Promise((res, rej)=>{
     const r = indexedDB.open('receitas-fotos', 1);
@@ -2167,6 +2251,7 @@ function beep(){
 let hapticEl = null;
 function haptic(n){
   n = n || 1;
+  if(NAT){ NAT.vibrar(n); return }
   if(navigator.vibrate){ navigator.vibrate([].concat(...Array(n).fill([220,140]))); return }
   try{
     if(!hapticEl){
@@ -2182,14 +2267,17 @@ function ring(k, T){
   const c = REC(T.cake), el = $('#ring');
   el.innerHTML = `${c ? swatch(c,'lg') : ''}<h2>${esc(T.label)}</h2><p>Tempo esgotado. ${T.bake ? 'Confira o ponto.' : 'Siga para o próximo passo.'}</p>
     <button data-r="ok">Ok</button>${T.bake ? '<button data-r="add">Mais 5 minutos</button>' : ''}`;
-  el.hidden = false; beep(); haptic(3); clearInterval(ringing); let n = 0;
-  ringing = setInterval(()=>{ beep(); haptic(3); if(++n > 40) stopRing() }, 1500);
+  el.hidden = false; clearInterval(ringing); let n = 0;
+  // com o alarme do sistema, o som é dele: aqui fica só o aviso na tela
+  if(!(NAT && NAT.alarme==='sistema')){ beep(); haptic(3); ringing = setInterval(()=>{ beep(); haptic(3); if(++n > 40) stopRing() }, 1500) }
   el.onclick = e=>{ const b = e.target.closest('button'); if(!b) return;
+    if(NAT) NAT.parar(k);
     if(b.dataset.r==='add'){ T.end = Date.now() + 300e3; T.total += 300; T.rung = false; save(); tick(); clockAlarm(300) }
     stopRing(); if(COOK) drawCook() };
 }
 function stopRing(){ clearInterval(ringing); ringing = null; $('#ring').hidden = true }
 async function requestWake(){
+  if(NAT){ NAT.tela(true); return }
   try{
     if(!('wakeLock' in navigator)) throw new Error('sem wakeLock');
     if(!wakeLock){ wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', ()=>{ wakeLock = null }) }
@@ -2203,7 +2291,7 @@ function wakeHint(){
   WAKE_HINTED = true;
   toast(`A tela pode apagar durante o preparo. Para evitar, ${WAKE_TIP}.`, null, 7000);
 }
-function releaseWake(){ if(wakeLock){ wakeLock.release().catch(()=>{}); wakeLock = null } }
+function releaseWake(){ if(NAT) NAT.tela(false); if(wakeLock){ wakeLock.release().catch(()=>{}); wakeLock = null } }
 document.addEventListener('visibilitychange', ()=>{
   if(document.visibilityState==='visible'){
     if(COOK && DB.prefs.wake && !wakeLock) requestWake();

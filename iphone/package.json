@@ -1,0 +1,15 @@
+{
+  "name": "receitas-iphone",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "preparar": "node preparar.mjs && cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "9.2.1",
+    "@capacitor/ios": "9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  }
+}
