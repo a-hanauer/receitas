@@ -77,7 +77,7 @@ final class Navegacao: UIViewController {
     /// A página precisa saber onde as barras terminam para não esconder conteúdo.
     private func medidas() {
         let baixo = max(0, view.bounds.height - abas.tabBar.convert(abas.tabBar.bounds, to: view).minY)
-        js("medidas", ["topo": topo.frame.maxY, "baixo": abasEscondidas ? 0 : baixo])
+        js("medidas", ["seguroTopo": view.safeAreaInsets.top, "seguroBaixo": view.safeAreaInsets.bottom, "topo": topo.frame.maxY, "baixo": abasEscondidas ? 0 : baixo])
     }
 
     func js(_ funcao: String, _ dados: Any, depois: (() -> Void)? = nil) {
@@ -87,7 +87,7 @@ final class Navegacao: UIViewController {
 
     // MARK: Menu de baixo
 
-    private var abasEscondidas = true
+    private var abasEscondidas = false
     private var escura = true
     private let base = UIView()
 
@@ -135,7 +135,7 @@ final class Navegacao: UIViewController {
         abas.overrideUserInterfaceStyle = escura ? .dark : .unspecified
         abas.tabBar.tintColor = escura ? UIColor(red: 1, green: 0.42, blue: 0.34, alpha: 1) : UIColor(red: 0.788, green: 0.157, blue: 0.102, alpha: 1)
         poe(abas)
-        esconde(true, animado: false)
+        abas.view.alpha = 0  // só aparece com a primeira tela; escondida pelo sistema, a barra nasce sem os nomes
         if #available(iOS 26.0, *), let rolagem = web.webView?.scrollView {
             abas.tabBarMinimizeBehavior = escura ? .never : .onScrollDown
             abas.viewControllers?.forEach { $0.setContentScrollView(rolagem, for: .bottom) }
@@ -170,7 +170,7 @@ final class Navegacao: UIViewController {
         a.configureWithTransparentBackground()
         if #available(iOS 26.0, *) {
             web.webView?.scrollView.topEdgeEffect.isHidden = !sim
-            web.webView?.scrollView.topEdgeEffect.style = .soft
+            web.webView?.scrollView.topEdgeEffect.style = .hard
             if sim, bordaDoTopo == nil {
                 let borda = UIScrollEdgeElementContainerInteraction()
                 borda.scrollView = web.webView?.scrollView
@@ -234,7 +234,9 @@ final class Navegacao: UIViewController {
         if antes.fundo != nova.fundo { poeFundo(nova.fundo) }
         topo.isHidden = false
         let alfa: CGFloat = nova.coberta ? 0 : 1
-        if topo.alpha != alfa {
+        if antes.pagina.isEmpty {
+            abas.view.alpha = alfa; topo.alpha = alfa; base.alpha = alfa
+        } else if topo.alpha != alfa {
             UIView.animate(withDuration: 0.2) { self.topo.alpha = alfa; self.abas.view.alpha = alfa; self.base.alpha = alfa }
         }
         topo.accessibilityElementsHidden = nova.coberta

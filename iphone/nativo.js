@@ -121,6 +121,7 @@
   Object.assign(NATIVO, {
     medidas(m){
       med = m; const r = document.documentElement.style;
+      r.setProperty('--safe-t', m.seguroTopo + 'px'); r.setProperty('--safe-b', m.seguroBaixo + 'px');
       r.setProperty('--nav-t', m.topo + 'px'); if(m.baixo) r.setProperty('--nav-b', m.baixo + 'px');
       if(typeof updateCookbar==='function') updateCookbar();
       pede();
