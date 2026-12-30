@@ -21,7 +21,7 @@ xcrun simctl install "$SIM" "$APP"
 # nome da captura, JavaScript a rodar no app
 abrir(){
   xcrun simctl terminate "$SIM" "$ID" 2>/dev/null || true
-  SIMCTL_CHILD_BARRA="${BARRA:-}" SIMCTL_CHILD_TESTE_JS="$2" xcrun simctl launch --stderr="$PWD/capturas/$1.log" "$SIM" "$ID" >/dev/null
+  SIMCTL_CHILD_TESTE_JS="$2" xcrun simctl launch --stderr="$PWD/capturas/$1.log" "$SIM" "$ID" >/dev/null
   for _ in $(seq 60); do grep -aq TESTE "capturas/$1.log" 2>/dev/null && break; sleep 1; done; sleep 2
   xcrun simctl io "$SIM" screenshot "capturas/$1.png" 2>/dev/null
   grep -a 'TESTE' "capturas/$1.log" || echo "$1: sem resultado"
@@ -34,9 +34,6 @@ abrir recupera-2 "const ok = DB.extras.some(x=>x.id==='zz'); DB.extras = DB.extr
 abrir hoje "return document.title"
 for t in receitas compras calendario ajustes r/cenoura r/cenoura/preparo/0 receitas/ovos; do abrir "${t//\//-}" "location.hash = '#/$t'; return document.title"; done
 abrir ajustes-alarme "location.hash = '#/ajustes'; await new Promise(r=>setTimeout(r, 500)); scrollTo(0, 620); return NATIVO.alarme"
-BARRA=clara abrir receitas-barra-clara "location.hash = '#/receitas'; return 'ok'"
-BARRA=clara abrir hoje-barra-clara "return 'ok'"
-BARRA=clara abrir compras-barra-clara "location.hash = '#/compras'; return 'ok'"
 abrir receita-rolada "location.hash = '#/r/cenoura'; await new Promise(r=>setTimeout(r, 600)); scrollTo(0, 700); return 'ok'"
 xcrun simctl ui "$SIM" appearance dark
 abrir hoje-escuro "return document.title"
