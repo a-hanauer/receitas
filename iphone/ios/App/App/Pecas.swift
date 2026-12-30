@@ -127,7 +127,8 @@ final class Rodape: UIStackView {
 
     private static func estilo(_ a: Acao) -> UIButton.Configuration {
         var c: UIButton.Configuration
-        if #available(iOS 26.0, *) { c = a.destaque ? .prominentGlass() : .glass() } else { c = a.destaque ? .filled() : .gray() }
+        if a.destaque { c = .filled() }   // cor cheia: no vidro colorido o branco fica rosado
+        else if #available(iOS 26.0, *) { c = .glass() } else { c = .gray() }
         c.baseForegroundColor = a.destaque ? .white : .label
         if a.destaque { c.baseBackgroundColor = vermelhoCheio }
         c.cornerStyle = .capsule
@@ -135,7 +136,6 @@ final class Rodape: UIStackView {
         c.titleLineBreakMode = .byTruncatingTail
         var texto = AttributeContainer()
         texto.font = .systemFont(ofSize: 17, weight: .semibold)
-        if a.destaque { texto.foregroundColor = UIColor.white }   // senão o vidro deixa o branco rosado
         c.attributedTitle = AttributedString(a.rotulo, attributes: texto)
         return c
     }
@@ -178,9 +178,9 @@ final class Veu: UIView {
         CATransaction.setDisableActions(true)
         let preto = UIColor.black, fundo = (UIColor(named: "Fundo") ?? .systemBackground).resolvedColor(with: traitCollection)
         corte.colors = [preto.withAlphaComponent(forca).cgColor, preto.withAlphaComponent(forca).cgColor, preto.withAlphaComponent(0).cgColor]
-        corte.locations = [0, 0.6, 1]
-        cor.colors = [fundo.withAlphaComponent(0.85 * forca).cgColor, fundo.withAlphaComponent(0.65 * forca).cgColor, fundo.withAlphaComponent(0).cgColor]
-        cor.locations = [0, 0.6, 1]
+        corte.locations = [0, 0.75, 1]
+        cor.colors = [fundo.withAlphaComponent(0.88 * forca).cgColor, fundo.withAlphaComponent(0.78 * forca).cgColor, fundo.withAlphaComponent(0).cgColor]
+        cor.locations = [0, 0.75, 1]
         isHidden = forca == 0
         CATransaction.commit()
     }
