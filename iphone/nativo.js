@@ -118,11 +118,18 @@
       fundo, coberta: !!$1('#ring:not([hidden])')
     };
   }
+  /* Aviso curto: a página cria e conta o tempo; o Swift desenha por cima de tudo, folha e controles inclusive. */
+  let avisado = null;
+  function aviso(){
+    const t = $1('.toast'); if(t===avisado) return;
+    avisado = t; const b = t && t.querySelector('button');
+    chama('aviso', t ? {texto:t.querySelector('span').textContent, acao:b ? b.textContent : '', embaixo:!F && !!$1('#cook:not([hidden])')} : {}).catch(()=>{});
+  }
   let quadro = 0;
   function atualiza(){
     quadro = 0;
     if(!$1('#app *')) return;
-    controles();
+    aviso(); controles();
     if(F){ medeFolha(); return }
     const d = descreve(), json = JSON.stringify(d);
     if(json===ultima) return;
@@ -230,6 +237,7 @@
     ir, abreFolha, fechaFolha,
     fecha(){ ir(veio, 'desce') },
     medidasFolha(m){ const r = raizHtml.style; r.setProperty('--folha-t', m.topo + 'px'); r.setProperty('--folha-b', m.baixo + 'px'); pede() },
+    avisoToque(){ const b = $1('.toast button'); if(b) b.click() },
     folhaToque(){ const b = F && F.visivel && F.wrap.querySelector('.sh-done'); if(b) b.click() },
     /* A página voltou para o lugar: por botão (o app já fechou) ou porque a pessoa arrastou a folha. */
     async folhaSaiu(){

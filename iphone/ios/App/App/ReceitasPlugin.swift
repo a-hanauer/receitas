@@ -14,7 +14,7 @@ class ReceitasPlugin: CAPPlugin, CAPBridgedPlugin {
         "lerEstado", "salvarEstado", "salvarFoto", "lerFoto", "apagarFoto", "apagarFotos",
         "marcarAlarme", "cancelarAlarme", "abrirAjustes", "manterTela", "vibrar", "compartilhar",
         "barras", "antesDeEntrar", "entrar", "escolher",
-        "controles", "focar", "figura", "folhaPrepara", "folhaCancela", "folhaAbre", "folhaMuda", "folhaFecha"
+        "controles", "focar", "figura", "aviso", "folhaPrepara", "folhaCancela", "folhaAbre", "folhaMuda", "folhaFecha"
     ].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
 
     // MARK: Navegação
@@ -37,6 +37,11 @@ class ReceitasPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func controles(_ call: CAPPluginCall) {
         let lista = ((call.jsObjectRepresentation as [String: Any])["lista"] as? [Any] ?? []).compactMap { Controle($0) }
         navegacao(call) { $0.controles.mostra(lista); call.resolve() }
+    }
+
+    @objc func aviso(_ call: CAPPluginCall) {
+        let texto = call.getString("texto") ?? "", acao = call.getString("acao") ?? "", embaixo = call.getBool("embaixo") ?? false
+        navegacao(call) { $0.avisa(texto, acao: acao, embaixo: embaixo); call.resolve() }
     }
 
     @objc func focar(_ call: CAPPluginCall) { navegacao(call) { $0.controles.foca(call.getString("id") ?? ""); call.resolve() } }

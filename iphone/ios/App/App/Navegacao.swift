@@ -469,7 +469,7 @@ final class Navegacao: UIViewController {
         let barra = UINavigationController(rootViewController: nova)
         barra.presentationController?.delegate = nova
         nova.ajusta(barra.sheetPresentationController)
-        present(barra, animated: true)
+        present(barra, animated: true) { [weak self] in if let a = self?.aviso { a.superview?.bringSubviewToFront(a) } }
     }
 
     func mudaFolha(_ d: DadosDaFolha) { folha?.mostra(d) }
@@ -512,6 +512,32 @@ final class Navegacao: UIViewController {
         var v: UIViewController = self
         while let p = v.presentedViewController, !p.isBeingDismissed { v = p }
         return v
+    }
+
+    // MARK: Avisos curtos
+
+    private var aviso: Aviso?
+
+    /// Fica na janela, por cima da página, dos controles do iOS e da folha. Texto vazio tira o aviso.
+    func avisa(_ texto: String, acao: String, embaixo: Bool) {
+        if let antigo = aviso {
+            aviso = nil
+            UIView.animate(withDuration: 0.2, animations: { antigo.alpha = 0 }, completion: { _ in antigo.removeFromSuperview() })
+        }
+        guard !texto.isEmpty, let janela = view.window else { return }
+        let novo = Aviso(texto, acao: acao) { [weak self] in self?.js("avisoToque", 0) }
+        aviso = novo
+        janela.addSubview(novo)
+        var y = view.convert(topo.frame, to: janela).maxY + 8
+        if let barra = folha?.navigationController?.navigationBar, barra.window != nil { y = barra.convert(barra.bounds, to: janela).maxY + 8 }
+        let espaco = janela.bounds.width - 40
+        var t = novo.systemLayoutSizeFitting(CGSize(width: espaco, height: 0), withHorizontalFittingPriority: .fittingSizeLevel, verticalFittingPriority: .fittingSizeLevel)
+        if t.width > espaco { t = novo.systemLayoutSizeFitting(CGSize(width: espaco, height: 0), withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel) }
+        if embaixo { y = janela.bounds.height - janela.safeAreaInsets.bottom - 100 - t.height }
+        novo.frame = CGRect(x: (janela.bounds.width - t.width) / 2, y: y, width: t.width, height: t.height)
+        novo.alpha = 0
+        UIView.animate(withDuration: 0.2) { novo.alpha = 1 }
+        UIAccessibility.post(notification: .announcement, argument: texto)
     }
 
     // MARK: Listas de escolha e confirmações

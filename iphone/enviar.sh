@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 MODO=${1:-gerar}
-TIME=${TIME:-$(defaults read com.apple.dt.Xcode IDEProvisioningTeams 2>/dev/null | sed -n 's/.*teamID = \([A-Z0-9]*\);.*/\1/p' | sort -u)}
+TIME=${TIME:-$( (defaults read com.apple.dt.Xcode IDEProvisioningTeamByIdentifier; defaults read com.apple.dt.Xcode IDEProvisioningTeams) 2>/dev/null | sed -n 's/.*teamID = "*\([A-Z0-9]*\)"*;.*/\1/p' | sort -u || true)}
 [ "$(wc -w <<<"$TIME")" -eq 1 ] || { echo "Informe o time: TIME=XXXXXXXXXX bash enviar.sh (achei: ${TIME:-nenhum})"; exit 1; }
 npm ci && npm run preparar
 rm -rf build && mkdir build

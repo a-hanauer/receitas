@@ -138,6 +138,53 @@ final class Rodape: UIStackView {
     }
 }
 
+// MARK: Aviso curto
+
+final class Aviso: UIView {
+    init(_ texto: String, acao: String, toque: @escaping () -> Void) {
+        super.init(frame: .zero)
+        backgroundColor = UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.231, green: 0.157, blue: 0.141, alpha: 1) : UIColor(red: 0.165, green: 0.082, blue: 0.071, alpha: 1) }
+        layer.cornerRadius = 22
+        layer.cornerCurve = .continuous
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOpacity = 0.25
+        layer.shadowRadius = 12
+        layer.shadowOffset = CGSize(width: 0, height: 6)
+        let rotulo = UILabel()
+        rotulo.text = texto
+        rotulo.font = .systemFont(ofSize: 15, weight: .semibold)
+        rotulo.textColor = .white
+        rotulo.numberOfLines = 0
+        let linha = UIStackView(arrangedSubviews: [rotulo])
+        linha.alignment = .center
+        linha.spacing = 16
+        if !acao.isEmpty {
+            var c = UIButton.Configuration.plain()
+            c.contentInsets = .zero
+            c.baseForegroundColor = UIColor(red: 1, green: 0.894, blue: 0.561, alpha: 1)
+            var fonte = AttributeContainer()
+            fonte.font = .systemFont(ofSize: 15, weight: .bold)
+            c.attributedTitle = AttributedString(acao, attributes: fonte)
+            let b = UIButton(configuration: c, primaryAction: UIAction { _ in toque() })
+            b.heightAnchor.constraint(equalToConstant: 44).isActive = true
+            b.setContentCompressionResistancePriority(.required, for: .horizontal)
+            b.setContentHuggingPriority(.required, for: .horizontal)
+            linha.addArrangedSubview(b)
+        }
+        linha.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(linha)
+        // Com botão, a altura mínima de 44 já dá o respiro.
+        let respiro: CGFloat = acao.isEmpty ? 12 : 1
+        NSLayoutConstraint.activate([
+            linha.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 18),
+            linha.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -18),
+            linha.topAnchor.constraint(equalTo: topAnchor, constant: respiro),
+            linha.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -respiro)
+        ])
+    }
+    required init?(coder: NSCoder) { fatalError() }
+}
+
 // MARK: Preparo em andamento
 
 final class BarraDeContinuar: UIControl {

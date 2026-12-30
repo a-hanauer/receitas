@@ -6,8 +6,6 @@
 .top h1,.hj-tag{max-width:calc(100% - 120px)}
 .top{padding-top:var(--safe-t)}
 .hj-tag{top:calc(var(--safe-t) + 5px)}
-.toast{top:calc(var(--nav-t,100px) + 8px)}
-body.tabs-on .toast{top:calc(var(--nav-t,100px) + 8px)}
 body.tabs-on .wrap,.hj-main{padding-bottom:calc(var(--nav-b,83px) + 24px)}
 body.cookbar-on .wrap,body.cookbar-on .hj-main{padding-bottom:calc(var(--nav-b,83px) + 96px)}
 .vidro #cookbar{visibility:hidden;pointer-events:none}
@@ -36,5 +34,7 @@ body.cookbar-on .wrap,body.cookbar-on .hj-main{padding-bottom:calc(var(--nav-b,8
 .folha #app{position:fixed;top:0;left:0;right:0;height:0;visibility:hidden}
 .folha #app *{visibility:hidden}
 .folha #cook,.folha #cookbar{visibility:hidden}
-.folha .toast,.folha body.tabs-on .toast,.folha body:has(#cook:not([hidden])) .toast{top:calc(var(--folha-t,70px) + 8px);bottom:auto}
 .sh-body>.sh-sub:first-child,.sh-body>.cap:first-child,.sh-body>.sh-q:first-child,.sh-body>p:first-child{margin-top:0}
+
+/* Os avisos curtos são desenhados pelo iOS */
+.toast{visibility:hidden}
