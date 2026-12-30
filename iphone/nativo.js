@@ -158,7 +158,8 @@
     if(F && !F.visivel) return;   // a folha está abrindo ou fechando
     const raiz = F ? F.wrap : $1('#cook:not([hidden]),.ph-view,#ring:not([hidden])') ? null : $1('#app'), lista = [];
     CT = {};
-    if(raiz) raiz.querySelectorAll('.seg,.switch,.search input').forEach((el, i)=>{
+    if(raiz) raiz.querySelectorAll('.seg,.switch,.search input,.btn,.tbtn').forEach((el, i)=>{
+      if(el.matches('.btn,.tbtn')){ botaoNaPagina(el, lista); return }
       const tipo = el.matches('.seg') ? 'seletor' : el.matches('.switch') ? 'chave' : 'busca', cx = tipo==='busca' ? el.parentNode : el, r = cx.getBoundingClientRect();
       if(!r.width) return;
       const id = tipo + '-' + (el.id || el.dataset.act || i), c = {id, tipo, x:r.x, y:r.y + scrollY, w:r.width, h:r.height};
@@ -169,6 +170,25 @@
     });
     const json = JSON.stringify(lista);
     if(json!==ultimos){ ultimos = json; chama('controles', {lista}).catch(()=>{}) }
+  }
+  /* Botão da página: o iOS desenha no mesmo lugar, com o mesmo texto, símbolo e papel (principal, neutro, texto…). */
+  let simbolos = null;
+  function simbolo(el){
+    const s = el.querySelector('svg'); if(!s) return '';
+    if(!simbolos){ simbolos = {}; const d = document.createElement('div');
+      for(const [k, v] of Object.entries({plus:'plus', cal:'calendar', version:'plus.square.on.square', share:'square.and.arrow.up'})){ d.innerHTML = ICON[k]; simbolos[d.innerHTML] = v } }
+    return simbolos[s.outerHTML] || '';
+  }
+  function botaoNaPagina(el, lista){
+    if(el.closest('.top,.cta-bar') || el.matches('.ed-actions [data-act=save]')) return;
+    const r = el.getBoundingClientRect(); if(!r.width) return;
+    const m = q => el.matches(q), e = getComputedStyle(el);
+    let id = 'botao-' + (Object.entries(el.dataset).map(x=>x.join('=')).join(',') || el.getAttribute('href') || el.type || ''), n = 1;
+    while(CT[id]) id = id.replace(/~\d+$/, '') + '~' + ++n;
+    CT[id] = el;
+    lista.push({id, tipo:'botao', x:r.x, y:r.y + scrollY, w:r.width, h:r.height, texto:el.textContent.trim(), rotulo:el.getAttribute('aria-label') || '',
+      estilo: m('.primary,.p,.tbtn[aria-pressed=true]') ? 'principal' : m('.on') ? 'marcado' : m('.line,.ghost') ? 'texto' : 'neutro',
+      perigo: m('.danger,.danger-t'), simbolo:simbolo(el), fonte:parseFloat(e.fontSize), ligado:!el.disabled, passa:m('.arq-in')});
   }
   addEventListener('focusin', e=>{ const el = e.target, id = Object.keys(CT).find(k=>CT[k]===el);
     if(el.matches && el.matches('.search input')){ el.blur(); controles(); const k = id || Object.keys(CT).find(k=>CT[k]===el); if(k) chama('focar', {id:k}).catch(()=>{}) } });
@@ -269,7 +289,12 @@
     controle(id, valor){
       const el = CT[id]; if(!el) return;
       tocado = {};
-      if(el.matches('.seg')){ const b = el.querySelectorAll('button')[valor]; if(b) b.click() }
+      if(el.matches('.btn,.tbtn')){
+        const r = el.getBoundingClientRect(), a = document.activeElement; tocado = {origem:[r.x, r.y, r.width, r.height]};
+        if(a && a.matches('input,textarea')) a.blur();   // como no toque normal: o campo grava antes
+        el.click();
+      }
+      else if(el.matches('.seg')){ const b = el.querySelectorAll('button')[valor]; if(b) b.click() }
       else if(el.matches('.switch')) el.click();
       else { el.value = el._digitado = valor; el.dispatchEvent(new Event('input', {bubbles:true})) }
       pede();

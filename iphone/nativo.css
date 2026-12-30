@@ -15,8 +15,10 @@ body.cookbar-on .wrap,body.cookbar-on .hj-main{padding-bottom:calc(var(--nav-b,8
 .cook-nav{visibility:hidden}
 .cook-body{-webkit-mask:linear-gradient(transparent,#000 14px,#000 calc(100% - 22px),transparent);mask:linear-gradient(transparent,#000 14px,#000 calc(100% - 22px),transparent)}
 
-/* Seletor, chave e busca: o iOS desenha no lugar destes */
-.seg,.switch,.search{visibility:hidden}
+/* Seletor, chave, busca e botões: o iOS desenha no lugar destes */
+.seg,.switch,.search,#app .btn,#app .tbtn,.sheet-wrap .btn,.sheet-wrap .tbtn{visibility:hidden}
+/* Este abre o seletor de arquivos: o toque passa pelo botão do iOS e chega à página */
+#app .btn.arq-in{visibility:visible;opacity:0}
 .seg{height:44px;padding:0}
 .seg button{height:44px}
 .switch{width:64px;height:32px}

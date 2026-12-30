@@ -1,7 +1,7 @@
 import UIKit
 
 // Peças do iOS usadas pela Navegacao: a folha, os botões do rodapé, a barra do preparo em andamento e os
-// controles que ficam dentro da página (seletor, chave e busca).
+// controles que ficam dentro da página (seletor, chave, busca e botões).
 
 private let vermelhoCheio = UIColor(red: 0.788, green: 0.157, blue: 0.102, alpha: 1)
 
@@ -315,6 +315,7 @@ struct Controle {
     var opcoes: [String] = [], marcada = -1
     var ligado = false, rotulo = ""
     var dica = "", texto = "", digitado = false, pronto = false
+    var estilo = "", simbolo = "", perigo = false, passa = false, fonte: CGFloat = 17
 
     init?(_ d: Any?) {
         guard let d = d as? [String: Any], let id = d["id"] as? String, let tipo = d["tipo"] as? String else { return nil }
@@ -330,12 +331,57 @@ struct Controle {
         texto = d["texto"] as? String ?? ""
         digitado = d["digitado"] as? Bool ?? false
         pronto = d["pronto"] as? Bool ?? false
+        estilo = d["estilo"] as? String ?? ""
+        simbolo = d["simbolo"] as? String ?? ""
+        perigo = d["perigo"] as? Bool ?? false
+        passa = d["passa"] as? Bool ?? false
+        if n("fonte") > 0 { fonte = n("fonte") }
+    }
+
+    /// O que muda a aparência do botão. O lugar fica de fora.
+    var cara: String { [estilo, simbolo, texto, "\(perigo)", "\(fonte)"].joined(separator: "|") }
+}
+
+/// Botão do iOS dentro da página. Os principais e neutros são de vidro, iguais aos do rodapé.
+final class BotaoNaPagina: UIButton {
+    private var cara = ""
+
+    func mostra(_ c: Controle) {
+        isEnabled = c.ligado
+        isUserInteractionEnabled = !c.passa
+        accessibilityLabel = c.rotulo.isEmpty ? c.texto : c.rotulo
+        guard cara != c.cara else { return }
+        cara = c.cara
+        var e: UIButton.Configuration
+        let destaque = c.estilo == "principal" || c.estilo == "marcado"
+        if c.estilo == "texto" { e = .plain() }
+        else if #available(iOS 26.0, *) { e = destaque ? .prominentGlass() : .glass() }
+        else { e = destaque ? .filled() : .gray() }
+        switch c.estilo {
+        case "principal": e.baseBackgroundColor = vermelhoCheio; e.baseForegroundColor = .white
+        case "marcado": e.baseBackgroundColor = UIColor(red: 1, green: 0.886, blue: 0.541, alpha: 1); e.baseForegroundColor = UIColor(red: 0.165, green: 0.086, blue: 0.071, alpha: 1)
+        case "texto": e.baseForegroundColor = c.perigo ? .systemRed : (UIColor(named: "Vermelho") ?? vermelhoCheio)
+        default: e.baseForegroundColor = c.perigo ? .systemRed : .label
+        }
+        e.cornerStyle = .capsule
+        e.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8)
+        e.titleLineBreakMode = .byTruncatingTail
+        var t = AttributeContainer()
+        t.font = .systemFont(ofSize: c.fonte, weight: .semibold)
+        e.attributedTitle = AttributedString(c.texto, attributes: t)
+        if !c.simbolo.isEmpty {
+            e.image = UIImage(systemName: c.simbolo)
+            e.imagePadding = 7
+            e.preferredSymbolConfigurationForImage = .init(pointSize: c.fonte - 1, weight: .semibold)
+        }
+        configuration = e
     }
 }
 
 /// Seletor, chave e campo de busca do iOS, postos na rolagem da página, no lugar que ela reserva.
 final class Controles: NSObject, UITextFieldDelegate {
-    weak var rolagem: UIScrollView?
+    /// Com o atraso, dá para começar a rolar com o dedo em cima de um botão.
+    weak var rolagem: UIScrollView? { didSet { rolagem?.delaysContentTouches = true } }
     var mudou: ((String, Any) -> Void)?
     var enviou: ((String) -> Void)?
     private var vistas: [String: UIView] = [:]
@@ -371,6 +417,11 @@ final class Controles: NSObject, UITextFieldDelegate {
             s.onTintColor = UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.184, green: 0.541, blue: 0.345, alpha: 1) : UIColor(red: 0.09, green: 0.4, blue: 0.247, alpha: 1) }
             s.addAction(UIAction { [weak self, weak s] _ in if let s { self?.mudou?(id, s.isOn) } }, for: .valueChanged)
             return s
+        case "botao":
+            let b = BotaoNaPagina(type: .system)
+            b.accessibilityIdentifier = id
+            b.addAction(UIAction { [weak self] _ in self?.mudou?(id, true) }, for: .touchUpInside)
+            return b
         default:
             let f = UISearchTextField()
             f.delegate = self
@@ -407,6 +458,9 @@ final class Controles: NSObject, UITextFieldDelegate {
             // Só troca o texto quando a mudança veio da página, para não atropelar quem digita.
             if !c.digitado { if f.text != c.texto { f.text = c.texto }; enviado = nil }
             poe(f, c.quadro)
+        } else if let b = v as? BotaoNaPagina {
+            UIView.performWithoutAnimation { b.mostra(c) }
+            poe(b, c.quadro)
         }
     }
 

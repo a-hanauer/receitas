@@ -158,4 +158,11 @@ final class NavegacaoTests: XCTestCase {
         toca(app.segmentedControls.buttons["Sistema"], "Sistema")
         XCTAssertTrue(app.segmentedControls.buttons["Sistema"].isSelected, "O tema não mudou")
     }
+
+    func test6BotaoDaPagina() {
+        toca(app.buttons["Fazer hoje"], "Fazer hoje")
+        XCTAssertTrue(app.buttons["Começar preparo"].waitForExistence(timeout: 5), "Fazer hoje não pôs a receita no dia")
+        espera(1)
+        foto("nav-botoes-hoje")
+    }
 }
