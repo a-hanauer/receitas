@@ -27,7 +27,7 @@ final class NavegacaoTests: XCTestCase {
         espera(6)
     }
 
-    override func tearDown() { if testRun?.hasSucceeded == false { foto("falha-" + name.filter { $0.isLetter || $0.isNumber }) } }
+    override func tearDown() { if (testRun?.failureCount ?? 0) > 0 { foto("falha-" + name.filter { $0.isLetter || $0.isNumber }) } }
 
     func test1AbasEVoltar() {
         toca(app.tabBars.buttons["Receitas"], "a aba Receitas")

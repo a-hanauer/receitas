@@ -19,10 +19,18 @@ class TelaPrincipal: CAPBridgeViewController {
     /// Só na versão de desenvolvimento: roda o JavaScript da variável TESTE_JS e escreve o resultado no console.
     private func rodarTeste() {
         guard let js = ProcessInfo.processInfo.environment["TESTE_JS"] else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
+        quandoAbrir { [weak self] in
             let inicio = "window.__fim = null; (async()=>{ \(js) })().then(v=>{ window.__fim = 'ok: ' + v }, e=>{ window.__fim = 'erro: ' + e }); 0"
             self?.webView?.evaluateJavaScript(inicio) { _, erro in
                 if let erro { NSLog("TESTE erro: %@", String(describing: erro)) } else { self?.esperaTeste() }
+            }
+        }
+    }
+
+    private func quandoAbrir(_ faz: @escaping () -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            self?.webView?.evaluateJavaScript("!!(window.NATIVO && document.readyState === 'complete' && document.querySelector('#app *'))") { valor, _ in
+                if valor as? Bool == true { faz() } else { self?.quandoAbrir(faz) }
             }
         }
     }

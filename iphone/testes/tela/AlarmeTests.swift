@@ -6,7 +6,7 @@ final class AlarmeTests: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
 
-    override func tearDown() { if testRun?.hasSucceeded == false { foto("falha-" + name.filter { $0.isLetter || $0.isNumber }) } }
+    override func tearDown() { if (testRun?.failureCount ?? 0) > 0 { foto("falha-" + name.filter { $0.isLetter || $0.isNumber }) } }
 
     private func foto(_ nome: String) {
         let pasta = ProcessInfo.processInfo.environment["CAPTURAS"] ?? NSTemporaryDirectory()

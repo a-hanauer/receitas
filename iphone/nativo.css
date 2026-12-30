@@ -3,6 +3,8 @@
 #tabbar{visibility:hidden;pointer-events:none}
 #app .back,.hj-gear,.ch-acts,.top .btn,.top-b,.cook-top>*{visibility:hidden}
 .top h1,.hj-tag{max-width:calc(100% - 120px)}
+.top{padding-top:var(--safe-t)}
+.hj-tag{top:calc(var(--safe-t) + 5px)}
 .toast{top:calc(var(--nav-t,100px) + 8px)}
 body.tabs-on .toast{top:calc(var(--nav-t,100px) + 8px)}
 body.tabs-on .wrap,.hj-main{padding-bottom:calc(var(--nav-b,83px) + 24px)}

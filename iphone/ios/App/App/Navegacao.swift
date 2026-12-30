@@ -48,6 +48,7 @@ final class Navegacao: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        ajustaBase()
         medidas()
     }
 
@@ -87,6 +88,26 @@ final class Navegacao: UIViewController {
     // MARK: Menu de baixo
 
     private var abasEscondidas = true
+    private var escura = true
+    private let base = UIView()
+
+    /// Põe a base escura exatamente embaixo da cápsula de vidro da barra.
+    private func ajustaBase() {
+        guard escura, #available(iOS 26.0, *) else { return }
+        let barra = abas.tabBar
+        func capsula(_ v: UIView) -> UIView? {
+            for s in v.subviews where !s.isHidden {
+                if s.bounds.width > 200, s.bounds.width < barra.bounds.width - 10, (48...76).contains(s.bounds.height) { return s }
+                if let achou = capsula(s) { return achou }
+            }
+            return nil
+        }
+        guard !abasEscondidas, let c = capsula(barra) else { base.isHidden = true; return }
+        base.frame = c.convert(c.bounds, to: view)
+        base.layer.cornerRadius = base.bounds.height / 2
+        base.layer.cornerCurve = .continuous
+        base.isHidden = false
+    }
 
     private func montaAbas() {
         let itens = [("Hoje", "sun.max"), ("Calendário", "calendar"), ("Receitas", "book.closed"), ("Compras", "basket")]
@@ -102,17 +123,21 @@ final class Navegacao: UIViewController {
         }
         abas.view.backgroundColor = .clear
         abas.delegate = self
-        // Barra escura com o item ativo vermelho, como no desenho aprovado.
-        var escura = true
+        // Barra escura com o item ativo vermelho, como no desenho aprovado. O vidro do iOS pega a cor do que
+        // está embaixo: a base escura fica entre a página e a barra.
         #if DEBUG
-        escura = ProcessInfo.processInfo.environment["BARRA"] != "clara"
+        if ProcessInfo.processInfo.environment["BARRA"] == "clara" { escura = false }
         #endif
+        base.backgroundColor = UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.231, green: 0.157, blue: 0.141, alpha: 1) : UIColor(red: 0.165, green: 0.082, blue: 0.071, alpha: 1) }
+        base.isHidden = true
+        base.isUserInteractionEnabled = false
+        view.addSubview(base)
         abas.overrideUserInterfaceStyle = escura ? .dark : .unspecified
         abas.tabBar.tintColor = escura ? UIColor(red: 1, green: 0.42, blue: 0.34, alpha: 1) : UIColor(red: 0.788, green: 0.157, blue: 0.102, alpha: 1)
         poe(abas)
         esconde(true, animado: false)
         if #available(iOS 26.0, *), let rolagem = web.webView?.scrollView {
-            abas.tabBarMinimizeBehavior = .onScrollDown
+            abas.tabBarMinimizeBehavior = escura ? .never : .onScrollDown
             abas.viewControllers?.forEach { $0.setContentScrollView(rolagem, for: .bottom) }
         }
     }
@@ -120,6 +145,7 @@ final class Navegacao: UIViewController {
     private func esconde(_ sim: Bool, animado: Bool) {
         abasEscondidas = sim
         if #available(iOS 18.0, *) { abas.setTabBarHidden(sim, animated: animado) } else { abas.tabBar.isHidden = sim }
+        if sim { base.isHidden = true } else { DispatchQueue.main.asyncAfter(deadline: .now() + (animado ? 0.35 : 0)) { [weak self] in self?.ajustaBase() } }
     }
 
     // MARK: Barra do topo
@@ -143,6 +169,8 @@ final class Navegacao: UIViewController {
         let a = UINavigationBarAppearance()
         a.configureWithTransparentBackground()
         if #available(iOS 26.0, *) {
+            web.webView?.scrollView.topEdgeEffect.isHidden = !sim
+            web.webView?.scrollView.topEdgeEffect.style = .soft
             if sim, bordaDoTopo == nil {
                 let borda = UIScrollEdgeElementContainerInteraction()
                 borda.scrollView = web.webView?.scrollView
@@ -207,11 +235,15 @@ final class Navegacao: UIViewController {
         topo.isHidden = false
         let alfa: CGFloat = nova.coberta ? 0 : 1
         if topo.alpha != alfa {
-            UIView.animate(withDuration: 0.2) { self.topo.alpha = alfa; self.abas.view.alpha = alfa }
+            UIView.animate(withDuration: 0.2) { self.topo.alpha = alfa; self.abas.view.alpha = alfa; self.base.alpha = alfa }
         }
         topo.accessibilityElementsHidden = nova.coberta
         abas.view.accessibilityElementsHidden = nova.coberta
-        if antes.pagina != nova.pagina { medidas() }
+        if antes.pagina != nova.pagina {
+            medidas()
+            // Tela nova começa com a barra inteira.
+            if #available(iOS 26.0, *), !escura { abas.tabBarMinimizeBehavior = .never; abas.tabBarMinimizeBehavior = .onScrollDown }
+        }
     }
 
     private func preenche(_ item: UINavigationItem, _ t: Tela, anterior: Tela? = nil) {

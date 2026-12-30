@@ -18,26 +18,24 @@ xcrun simctl shutdown "$SIM"; xcrun simctl bootstatus "$SIM" -b >/dev/null
 xcrun simctl status_bar "$SIM" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 || true
 xcrun simctl install "$SIM" "$APP"
 
-# Na primeira abertura o simulador é lento: espera o app terminar de carregar.
-ESPERA="for(let i = 0; i < 100 && !(document.readyState==='complete' && document.querySelector('#app *')); i++) await new Promise(r=>setTimeout(r, 200));"
-
-# nome da captura, JavaScript a rodar no app, segundos até a foto
+# nome da captura, JavaScript a rodar no app
 abrir(){
   xcrun simctl terminate "$SIM" "$ID" 2>/dev/null || true
-  SIMCTL_CHILD_BARRA="${BARRA:-}" SIMCTL_CHILD_TESTE_JS="$ESPERA $2" xcrun simctl launch --stderr="$PWD/capturas/$1.log" "$SIM" "$ID" >/dev/null
-  sleep "${3:-9}"
+  SIMCTL_CHILD_BARRA="${BARRA:-}" SIMCTL_CHILD_TESTE_JS="$2" xcrun simctl launch --stderr="$PWD/capturas/$1.log" "$SIM" "$ID" >/dev/null
+  for _ in $(seq 60); do grep -aq TESTE "capturas/$1.log" 2>/dev/null && break; sleep 1; done; sleep 2
   xcrun simctl io "$SIM" screenshot "capturas/$1.png" 2>/dev/null
   grep -a 'TESTE' "capturas/$1.log" || echo "$1: sem resultado"
 }
 
-abrir ponte "$(cat testes/ponte.js)" 25
+abrir ponte "$(cat testes/ponte.js)"
 # Apaga a cópia de trabalho, como o iPhone faz quando falta espaço: os dados têm de voltar do arquivo.
-abrir recupera-1 "DB.extras.push({id:'zz', n:'Item de teste', done:false}); save(); await new Promise(r=>setTimeout(r, 900)); localStorage.clear(); return 'apagado'" 8
-abrir recupera-2 "const ok = DB.extras.some(x=>x.id==='zz'); DB.extras = DB.extras.filter(x=>x.id!=='zz'); save(); return ok ? 'dados voltaram do arquivo' : 'FALHOU: dados perdidos'" 8
+abrir recupera-1 "DB.extras.push({id:'zz', n:'Item de teste', done:false}); save(); await new Promise(r=>setTimeout(r, 900)); localStorage.clear(); return 'apagado'"
+abrir recupera-2 "const ok = DB.extras.some(x=>x.id==='zz'); DB.extras = DB.extras.filter(x=>x.id!=='zz'); save(); return ok ? 'dados voltaram do arquivo' : 'FALHOU: dados perdidos'"
 abrir hoje "return document.title"
 for t in receitas compras calendario ajustes r/cenoura r/cenoura/preparo/0 receitas/ovos; do abrir "${t//\//-}" "location.hash = '#/$t'; return document.title"; done
 abrir ajustes-alarme "location.hash = '#/ajustes'; await new Promise(r=>setTimeout(r, 500)); scrollTo(0, 620); return NATIVO.alarme"
 BARRA=clara abrir receitas-barra-clara "location.hash = '#/receitas'; return 'ok'"
+BARRA=clara abrir hoje-barra-clara "return 'ok'"
 BARRA=clara abrir compras-barra-clara "location.hash = '#/compras'; return 'ok'"
 abrir receita-rolada "location.hash = '#/r/cenoura'; await new Promise(r=>setTimeout(r, 600)); scrollTo(0, 700); return 'ok'"
 xcrun simctl ui "$SIM" appearance dark
