@@ -1,4 +1,5 @@
 #!/bin/bash
+# Usa o Xcode com a conta já conectada nele.
 # Prepara o pacote do TestFlight no Mac. Sem argumentos: só gera no Mac, NÃO envia nada.
 #   bash enviar.sh          gera build/Receitas.xcarchive
 #   bash enviar.sh enviar   gera e envia à Apple (só com o ok do André)
