@@ -84,7 +84,8 @@ final class NavegacaoTests: XCTestCase {
         toca(app.tabBars.buttons["Compras"], "a aba Compras")
         toca(app.navigationBars.buttons["Adicionar"], "Adicionar")
         XCTAssertTrue(app.navigationBars["Adicionar"].waitForExistence(timeout: 10), "A folha não abriu")
-        let busca = app.searchFields.firstMatch
+        let busca = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == 'Buscar ou digitar um item'")).firstMatch
+        if !busca.waitForExistence(timeout: 10) { print("ARVORE " + app.debugDescription) }
         toca(busca, "a busca")
         busca.typeText("Item de teste\n")
         espera(1)
