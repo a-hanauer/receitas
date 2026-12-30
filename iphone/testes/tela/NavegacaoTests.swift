@@ -140,4 +140,22 @@ final class NavegacaoTests: XCTestCase {
             XCTAssertTrue(botao("#cook [data-act=next]").waitForExistence(timeout: 10), "Continuar não voltou ao preparo")
         }
     }
+
+    func test5TemaECarrossel() {
+        let prato = app.webViews.links.matching(NSPredicate(format: "label BEGINSWITH 'Abrir '")).firstMatch
+        XCTAssertTrue(prato.waitForExistence(timeout: 10), "Não achei as ideias")
+        prato.swipeLeft()
+        espera(1)
+        foto("nav-carrossel")
+        toca(app.navigationBars.buttons["Ajustes"], "Ajustes")
+        espera(1.5)
+        toca(app.segmentedControls.buttons["Escuro"], "Escuro")
+        espera(1.5)
+        foto("nav-tema-escuro")
+        toca(app.segmentedControls.buttons["Claro"], "Claro")
+        espera(1.5)
+        foto("nav-tema-claro")
+        toca(app.segmentedControls.buttons["Sistema"], "Sistema")
+        XCTAssertTrue(app.segmentedControls.buttons["Sistema"].isSelected, "O tema não mudou")
+    }
 }
