@@ -794,7 +794,7 @@ body.tabs-on .cta-bar{bottom:0;padding-bottom:calc(14px + var(--safe-b))}
 
 /* Receita */
 .rhero{position:relative;display:block;height:calc(var(--safe-t) + 293px);margin:0;padding:0;overflow:hidden;background:var(--bd)}
-.rh-art{position:absolute;left:50%;bottom:-18px;width:302px;height:302px;transform:translateX(-50%)}
+.rh-art{position:absolute;left:50%;top:calc(var(--safe-t) + 9px);width:270px;height:270px;transform:translateX(-50%)}
 .ch-acts{position:fixed;top:calc(var(--safe-t) + 6px);right:16px;z-index:12;display:flex;gap:8px;margin:0}
 .fav-btn{color:var(--ink)}.fav-btn[aria-pressed=true]{color:var(--heart)}
 .rmain{padding-top:2px}

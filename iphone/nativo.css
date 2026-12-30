@@ -22,9 +22,10 @@ body.cookbar-on .wrap,body.cookbar-on .hj-main{padding-bottom:calc(var(--nav-b,8
 .switch{width:64px;height:32px}
 .search input{height:44px}
 
-/* Desenho da receita abaixo das barras, sem encostar nos botões */
-.rhero{height:calc(var(--nav-t,106px) + 256px)}
-.rhero .rh-art{bottom:-12px;width:264px;height:264px}
+/* Desenho da receita: no meio entre a Dynamic Island e o babado, abaixo dos botões. O prato ocupa o quadro
+   com o centro a 48,5% da altura, porque a sombra fica embaixo. */
+.rhero{height:calc(var(--nav-t,106px) + 268px)}
+.rhero .rh-art{top:calc((var(--safe-t) + var(--nav-t,106px) + 245px) / 2 - 121px);bottom:auto;width:250px;height:250px}
 
 /* Folha do iOS: a página vira só o conteúdo da folha. O resto fica no lugar, invisível, para não perder a rolagem. */
 .sheet-wrap.espera{visibility:hidden;pointer-events:none}
