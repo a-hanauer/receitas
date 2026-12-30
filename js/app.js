@@ -550,6 +550,11 @@ const banda = k => 'bd-' + (BANDA[k] || 'y');
 /* Nome grande da categoria e o complemento, em letra menor */
 const CATS2 = {peixe:['Peixes','e frutos do mar'], leves:['Saladas','e leguminosas'], sopas:['Sopas','e caldos'], massas:['Massas','e risotos'], cafe:['Café','da manhã'], doces:['Doces','e sobremesas'], minhas:['Minhas','receitas suas'], todas:['Todas','']};
 
+/* No iPhone, trocar de tela anima: 'sobe' (abre por cima) ou 'desce' (fecha). Na web, só muda o endereço. */
+function irPara(h, modo){ if(NAT) NAT.ir(h, modo); else location.hash = h }
+/* Pergunta do iOS antes de apagar algo. Só no iPhone. */
+function pergunta(titulo, mensagem, rotulo, faz){ NAT.escolher({titulo, mensagem, opcoes:[{rotulo, perigo:true}]}).then(i=>{ if(i===0) faz() }) }
+
 /* ---------- Folha (bottom sheet) ---------- */
 let SHEET = null;
 function openSheet(html, bind, opts={}){
@@ -561,15 +566,16 @@ function openSheet(html, bind, opts={}){
   wrap.querySelectorAll('.sh-done').forEach(b=>{ const t = b.textContent.trim(), ok = /^(pronto|ok|salvar)$/i.test(t);
     b.setAttribute('aria-label', t); b.classList.add(ok ? 'gl-ok' : 'gl-x'); b.innerHTML = ok ? ICON.ok : ICON.close });
   document.body.appendChild(wrap);
-  requestAnimationFrame(()=>requestAnimationFrame(()=>wrap.classList.add('in')));
+  if(!NAT) requestAnimationFrame(()=>requestAnimationFrame(()=>wrap.classList.add('in')));
   wrap.addEventListener('click', e=>{ if(e.target.closest('[data-close]')) closeSheet() });
   SHEET = {wrap, onClose:opts.onClose};
-  document.body.style.overflow = 'hidden';
+  if(!NAT) document.body.style.overflow = 'hidden';
   if(bind) bind(wrap.querySelector('.sheet'));
+  if(NAT) NAT.abreFolha(wrap);   // folha do iOS; o conteúdo continua sendo este
 }
 function closeSheet(silent){
   if(!SHEET) return;
-  const s = SHEET; SHEET = null; s.wrap.remove();
+  const s = SHEET; SHEET = null; if(NAT) NAT.fechaFolha(s.wrap); else s.wrap.remove();
   if(!COOK) document.body.style.overflow = '';
   if(!silent && s.onClose) s.onClose();
 }
@@ -593,7 +599,9 @@ function updateCookbar(){
   const h = parts(), here = h[0]==='r' ? h[1] : null;
   const list = ALL().filter(c=>resumeIdx(c)!=null).sort((a,b)=>(S(b).cookTs||0) - (S(a).cookTs||0));
   const c = list[0];
-  if(!c || COOK || here===c.id){ el.hidden = true; document.body.classList.remove('cookbar-on'); return }
+  // no Hoje, a receita em preparo já é o destaque, com o próprio Continuar
+  const noTopo = !h[0] && list.length===1 && DB.plan.some(p=>p.rid===c.id && p.date===todayIso());
+  if(!c || COOK || here===c.id || noTopo){ el.hidden = true; document.body.classList.remove('cookbar-on'); return }
   const st = S(c), cc = calc(c, st), steps = buildSteps(c, cc, topOf(c, st)), i = Math.min(st.cookAt, steps.length - 1);
   const run = Object.entries(DB.timers).filter(([k,T])=>k.startsWith(c.id + ':')).sort((a,b)=>remain(a[1]) - remain(b[1]))[0];
   el.innerHTML = `<a class="cb-go" href="#/r/${c.id}/preparo/${i}">${swatch(c,'sm')}<span class="cb-t"><b>${esc(c.name)}</b><small>${run ? `${ICON.clock}<span data-clock="${run[0]}">${mm(remain(run[1]))}</span> · ` : ''}Passo ${i+1} de ${steps.length}${list.length > 1 ? ` · +${list.length-1} em preparo` : ''}</small></span><span class="cb-btn">Continuar</span></a>`;
@@ -825,7 +833,7 @@ function openAddSheet(day, meal){
       const c = REC(p.dataset.pick); planNew(c, day); closeSheet(true); refresh();
       toast(`${c.name}: ${lowerFirst(dayLabel(day))}`);
     });
-  }, {label:'Adicionar receita'});
+  }, {label:'Adicionar receita', tall:true});
 }
 
 /* Planejar o mercado: até qual dia a lista cobre */
@@ -909,7 +917,7 @@ function startCook(c, planId){
     else st.serves = pl.serves || st.serves;
   }
   st.planId = planId || null; save(); unlockAudio();
-  location.hash = `#/r/${c.id}/preparo/${resumeIdx(c) ?? 0}`;
+  irPara(`#/r/${c.id}/preparo/${resumeIdx(c) ?? 0}`, 'sobe');
 }
 
 /* =========================================================
@@ -1128,7 +1136,7 @@ function renderRecipe(c){
   let body = '';
   if(st.tab==='ing'){
     const nMiss = s.miss.length + s.short.length;
-    const head = s.ok ? 'Tem tudo em casa' : `${nMiss===1 ? 'Falta' : 'Faltam'} ${nMiss} de ${s.total}`;
+    const head = s.ok ? 'Tudo em casa' : `${nMiss===1 ? 'Falta' : 'Faltam'} ${nMiss} de ${s.total}`;
     body = `<div class="ing-h"><h2>${head}</h2>${pz}</div>
       ${s.swapOnly ? `<p class="cap first">${esc(statusTxt(s))}.</p>` : ''}
       ${top && top.ing.length ? '<h3 class="grp">Massa</h3>' : ''}${c.ing.map(i=>haveRow('m', i, cc.f, null)).join('')}
@@ -1186,6 +1194,8 @@ function bindRecipe(c){
     if(b.dataset.photo){ const im = b.querySelector('img'); if(im && im.src) viewPhoto(im.src); return }
     if(b.dataset.tab){ st.tab = b.dataset.tab; CONFIRM = null; save(); return refresh() }
     if(b.dataset.sv){ st.serves = Math.max(stepOf(c), (st.serves || c.serves) + b.dataset.sv * stepOf(c)); save(); return refresh() }
+    if(b.dataset.del && NAT){ const id = b.dataset.del;
+      pergunta('Apagar este registro?', 'A nota e a foto deste preparo também são apagadas.', 'Apagar registro', ()=>{ DB.history = DB.history.filter(x=>x.id!==id); PH.del(id).catch(()=>{}); save(); refresh(); toast('Registro apagado') }); return }
     if(b.dataset.del){
       if(CONFIRM===b.dataset.del){ DB.history = DB.history.filter(e=>e.id!==b.dataset.del); PH.del(b.dataset.del).catch(()=>{}); CONFIRM = null; toast('Registro apagado') }
       else CONFIRM = b.dataset.del;
@@ -1247,7 +1257,7 @@ function openMoldSheet(){
   const draw = el => {
     const m = DB.prefs.mold;
     el.querySelector('.sh-body').innerHTML = `
-      <div class="opts">${MOLDS.map((x,n)=>`<button class="opt" data-mold="${n}" aria-pressed="${x.d===m.d && x.h===m.h}"><span class="ot"><b>${x.n}</b><small>${x.n===moldTxt(x) ? '' : moldTxt(x) + ', '}${kgTxt(moldG(x))} de massa crua</small></span><span class="radio"></span></button>`).join('')}</div>
+      <div class="opts">${MOLDS.map((x,n)=>`<button class="opt" data-mold="${n}" aria-pressed="${x.d===m.d && x.h===m.h}"><span class="ot"><b>${x.n}</b><small>${plain(x.n).replace(/\s/g, '')===plain(moldTxt(x)).replace(/\s/g, '') ? '' : moldTxt(x) + ', '}${kgTxt(moldG(x))} de massa crua</small></span><span class="radio"></span></button>`).join('')}</div>
       <p class="sh-sub">Outra medida</p>
       <div class="card">
         <div class="field"><label for="mold-d">Diâmetro</label><span class="amt"><input id="mold-d" inputmode="decimal" enterkeyhint="done" value="${numTxt(m.d)}"><span>cm</span></span></div>
@@ -1485,7 +1495,7 @@ function openStaplesSheet(){
       if(b.dataset.ng){ ng = b.dataset.ng; el.querySelectorAll('[data-ng]').forEach(x=>x.setAttribute('aria-pressed', x.dataset.ng===ng)); return }
       if(b.dataset.sdel){ const id = b.dataset.sdel; DB.staples = DB.staples.filter(s=>s.id!==id); DB.extras.forEach(x=>{ if(x.sid===id) delete x.sid }); save(); draw(el) }
     });
-  }, {label:'Itens frequentes', onClose:()=>{ refresh(); openBuySheet() }});
+  }, {label:'Itens frequentes', tall:true, onClose:()=>{ refresh(); openBuySheet() }});
 }
 /* Adicionar à lista: frequentes primeiro; digitar busca nos frequentes e nos ingredientes do app, ou cria um item */
 function openBuySheet(){
@@ -1638,7 +1648,8 @@ function renderSettings(){
       case 'priv': privacidade(); break;
       case 'sgok': applyOvenTime(O.time + sg); toast('Tempo de forno ajustado'); re(); break;
       case 'sgno': O.changedAt = Date.now(); re(); break;
-      case 'clearhist': if(CONFIRM_HIST){ DB.history = []; PH.clear().catch(()=>{}); CONFIRM_HIST = false; toast('Histórico apagado') } else CONFIRM_HIST = true; re(); break;
+      case 'clearhist': if(NAT){ pergunta('Apagar todo o histórico?', 'As notas e as fotos dos preparos também são apagadas.', 'Apagar histórico', ()=>{ DB.history = []; PH.clear().catch(()=>{}); toast('Histórico apagado'); re() }); break }
+        if(CONFIRM_HIST){ DB.history = []; PH.clear().catch(()=>{}); CONFIRM_HIST = false; toast('Histórico apagado') } else CONFIRM_HIST = true; re(); break;
       case 'export': EXPORTED = await exportCode(); refresh(); break;
       case 'arq': b.disabled = true; b.textContent = 'Preparando…'; try{ ARQUIVO = await montarArquivo() }catch(err){ toast('Não deu para preparar o arquivo') } refresh(); break;
       case 'arqshare': salvarArquivo(); break;
@@ -1647,10 +1658,11 @@ function renderSettings(){
       case 'import': {
         const code = (IMPORT_DRAFT || '').trim();
         if(!code){ toast('Cole o código de backup primeiro'); break }
+        const restaura = async () => { try{ await importCode(code); IMPORT_DRAFT = ''; EXPORTED = ''; toast('Dados restaurados'); route() }catch(err){ toast('Código inválido. Confira se copiou o código inteiro.'); refresh() } };
+        if(NAT){ pergunta('Restaurar backup?', 'O código substitui todos os dados deste aparelho.', 'Substituir', restaura); break }
         if(!CONFIRM_IMPORT){ CONFIRM_IMPORT = true; b.className = 'btn danger block'; b.textContent = 'Toque de novo para substituir'; break }
         CONFIRM_IMPORT = false;
-        try{ await importCode(code); IMPORT_DRAFT = ''; EXPORTED = ''; toast('Dados restaurados'); route() }
-        catch(err){ toast('Código inválido. Confira se copiou o código inteiro.'); refresh() }
+        await restaura();
         break;
       }
     }
@@ -1767,7 +1779,7 @@ function renderEditor(id, mode){
     else d = newDraft();
     if(typeof d.tips!=='string') d.tips = (d.tips || []).join('\n');
     d.bake = d.bake || [35,45]; d.meals = d.meals || ['almoco','janta']; d.kinds = d.kinds && d.kinds.length ? d.kinds : kindsOf({cat:d.cat, meals:d.meals}); d.serves = d.serves || 4; d.time = d.time || 30; d.temp = d.temp || 180; d.ref = d.ref || 'r2030';
-    ED = {d, mode, hash:location.hash, errs:[], lastTA:null, caret:null, caretIdx:null, confirmDel:false};
+    ED = {d, mode, hash:location.hash, errs:[], lastTA:null, caret:null, caretIdx:null, confirmDel:false, ini:JSON.stringify(d)};
   }
   drawEditor();
 }
@@ -1891,12 +1903,17 @@ function bindEditor(){
     if(b.dataset.rmi!=null){ d.ing.splice(+b.dataset.rmi, 1); if(!d.ing.length) d.ing.push({n:'',q:0,u:'g'}); return drawKeep() }
     if(b.dataset.rms!=null){ d.steps.splice(+b.dataset.rms, 1); if(!d.steps.length) d.steps.push({t:'',d:'',timer:0}); ED.lastTA = null; return drawKeep() }
     switch(b.dataset.act){
-      case 'cancel': ED = null; if(history.length > 1) history.back(); else location.hash = '#/receitas'; break;
+      case 'cancel': if(NAT){
+          const sai = () => { ED = null; NAT.fecha() };
+          if(JSON.stringify(d)===ED.ini) sai(); else pergunta('Descartar as mudanças?', 'O que você escreveu nesta receita não foi salvo.', 'Descartar', sai);
+          break }
+        ED = null; if(history.length > 1) history.back(); else location.hash = '#/receitas'; break;
       case 'oven': d.oven = !d.oven; drawKeep(); break;
       case 'addi': d.ing.push({n:'',q:0,u:'g'}); drawKeep(); { const ins = app.querySelectorAll('.ed-name'); ins[ins.length-1].focus() } break;
       case 'adds': d.steps.push({t:'',d:'',timer:0}); drawKeep(); break;
       case 'save': saveDraft(); break;
-      case 'del': if(!ED.confirmDel){ ED.confirmDel = true; drawKeep() } else deleteCustom(d.id); break;
+      case 'del': if(NAT) pergunta('Excluir esta receita?', 'Ela sai também do cardápio. Não dá para desfazer.', 'Excluir receita', ()=>deleteCustom(d.id));
+        else if(!ED.confirmDel){ ED.confirmDel = true; drawKeep() } else deleteCustom(d.id); break;
     }
   };
 }
@@ -1947,14 +1964,16 @@ function saveDraft(){
   if(i >= 0) DB.custom[i] = out; else DB.custom.push(out);
   if(DB.cakes[out.id] && out.cat==='bolos' && !TOPS.some(t=>t.id===DB.cakes[out.id].top)) DB.cakes[out.id].top = out.tops[0];
   invalidate(); save(); ED = null;
-  location.replace('#/r/' + out.id); toast('Receita salva');
+  if(NAT) irPara('#/r/' + out.id, 'desce'); else location.replace('#/r/' + out.id);
+  toast('Receita salva');
 }
 function deleteCustom(id){
   DB.custom = DB.custom.filter(x=>x.id!==id); delete DB.cakes[id];
   DB.plan = DB.plan.filter(x=>x.rid!==id);
   Object.keys(DB.timers).filter(k=>k.startsWith(id + ':')).forEach(k=>delete DB.timers[k]);
   invalidate(); save(); ED = null;
-  location.replace('#/receitas'); toast('Receita excluída');
+  if(NAT) irPara('#/receitas', 'desce'); else location.replace('#/receitas');
+  toast('Receita excluída');
 }
 
 /* =========================================================
@@ -2010,7 +2029,7 @@ function openStepsSheet(){
       <button class="btn ghost block danger-t" data-drop style="margin-top:18px">Abandonar preparo</button></div>`, el=>{
     el.addEventListener('click', e=>{
       const j = e.target.closest('[data-jump]'); if(j){ closeSheet(true); go(+j.dataset.jump); return }
-      if(e.target.closest('[data-drop]')){ closeSheet(true); const cc = COOK.c; abandonCook(cc); location.hash = '#/r/' + cc.id }
+      if(e.target.closest('[data-drop]')){ closeSheet(true); const cc = COOK.c; abandonCook(cc); irPara('#/r/' + cc.id, 'desce') }
     });
   }, {label:'Passos'});
 }
@@ -2018,7 +2037,7 @@ function minimizeCook(){
   if(!COOK) return;
   const c = COOK.c, st = S(c); st.cookAt = COOK.idx; st.cookTs = Date.now(); save();
   const back = LAST_LIST && !LAST_LIST.startsWith('#/r/' + c.id + '/preparo') ? LAST_LIST : '#/r/' + c.id;
-  location.hash = back;
+  irPara(back, 'desce');
 }
 function timerBlock(key, s){
   const T = DB.timers[key], r = T ? remain(T) : s.timer, done = T && !T.paused && r <= 0;
@@ -2190,7 +2209,7 @@ function finishCook(entry){
   Object.keys(DB.timers).filter(k=>k.startsWith(c.id + ':')).forEach(k=>delete DB.timers[k]);
   if(entry) DB.history.push(entry);
   save(); closeSheet(true);
-  location.hash = '#/r/' + c.id;
+  irPara('#/r/' + c.id, 'desce');
   const msg = gone.length ? `Acabou: ${join(gone.map(p=>lowerFirst(pname(p))))}.${fim.length ? ' Está em Compras.' : ''}` : 'Preparo concluído';
   setTimeout(()=>{
     toast(msg, {label:'Desfazer', fn:()=>{ DB.pantry = snap; DB.extras = extras0; save(); refresh(); toast('O que tem em casa voltou como estava') }});

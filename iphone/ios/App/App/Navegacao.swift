@@ -4,7 +4,10 @@ import UIKit
 /// Tela do app: a página web ocupa tudo e, por cima dela, ficam as barras de verdade do iOS.
 /// O nativo.js descreve a tela atual (aba, título, botões) e recebe de volta os toques.
 final class Navegacao: UIViewController {
+    static weak var atual: Navegacao?
     let web = TelaPrincipal()
+    let controles = Controles()
+    let rodape = Rodape()
     private let abas = UITabBarController()
     private let topo = UINavigationBar()
     private let ancora = BotaoDeMenu(type: .custom)
@@ -19,8 +22,8 @@ final class Navegacao: UIViewController {
     private var arrastando = false
     private var bordaDoTopo: UIInteraction?
 
-    override var childForStatusBarStyle: UIViewController? { web }
-    override var childForStatusBarHidden: UIViewController? { web }
+    override var childForStatusBarStyle: UIViewController? { web.parent === self ? web : nil }
+    override var childForStatusBarHidden: UIViewController? { web.parent === self ? web : nil }
 
     override func loadView() {
         let raiz = Passagem()
@@ -30,10 +33,15 @@ final class Navegacao: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        Navegacao.atual = self
         view.backgroundColor = UIColor(named: "Fundo")
         poe(web)
         montaAbas()
+        montaRodape()
         montaTopo()
+        controles.rolagem = web.webView?.scrollView
+        controles.mudou = { [weak self] id, valor in self?.js("controle", [id, valor]) }
+        controles.enviou = { [weak self] id in self?.js("enviar", id) }
         ancora.frame = .zero
         ancora.showsMenuAsPrimaryAction = true
         ancora.isAccessibilityElement = false
@@ -62,6 +70,8 @@ final class Navegacao: UIViewController {
     /// Só as barras recebem o toque; o resto passa para a página.
     private func barraEm(_ ponto: CGPoint, _ evento: UIEvent?) -> UIView? {
         let barra = abas.tabBar
+        if tela.continuar != nil, abas.view.alpha > 0.5, continuar.window != nil,
+           continuar.point(inside: continuar.convert(ponto, from: view), with: evento) { return continuar }
         if !abasEscondidas, abas.view.alpha > 0.5,
            barra.point(inside: barra.convert(ponto, from: view), with: evento),
            let v = abas.view.hitTest(abas.view.convert(ponto, from: view), with: evento), v !== barra, v.isDescendant(of: barra) || v is UIControl { return v }
@@ -70,18 +80,20 @@ final class Navegacao: UIViewController {
             var pai: UIView? = v
             while let p = pai, p !== topo { if p is UIControl { return v }; pai = p.superview }
         }
+        if rodape.alpha > 0.5, let v = rodape.hitTest(rodape.convert(ponto, from: view), with: evento), v is UIControl { return v }
+        guard web.parent === self else { return nil }
         return web.view.hitTest(web.view.convert(ponto, from: view), with: evento)
     }
 
     /// A página precisa saber onde as barras terminam para não esconder conteúdo.
     private func medidas() {
         let baixo = max(0, view.bounds.height - abas.tabBar.convert(abas.tabBar.bounds, to: view).minY)
-        js("medidas", ["seguroTopo": view.safeAreaInsets.top, "seguroBaixo": view.safeAreaInsets.bottom, "topo": topo.frame.maxY, "baixo": abasEscondidas ? 0 : baixo])
+        js("medidas", ["seguroTopo": view.safeAreaInsets.top, "seguroBaixo": view.safeAreaInsets.bottom, "topo": topo.frame.maxY, "baixo": abasEscondidas ? 0 : baixo, "vidro": Self.vidro])
     }
 
     func js(_ funcao: String, _ dados: Any, depois: (() -> Void)? = nil) {
         guard let json = try? JSONSerialization.data(withJSONObject: [dados]), let texto = String(data: json, encoding: .utf8) else { return }
-        web.webView?.evaluateJavaScript("window.NATIVO && NATIVO.\(funcao) && NATIVO.\(funcao)(\(texto)[0]); 0") { _, _ in depois?() }
+        web.webView?.evaluateJavaScript("window.NATIVO && NATIVO.\(funcao) && NATIVO.\(funcao)(...[\(texto)[0]].flat()); 0") { _, _ in depois?() }
     }
 
     // MARK: Menu de baixo
@@ -114,6 +126,49 @@ final class Navegacao: UIViewController {
     private func esconde(_ sim: Bool, animado: Bool) {
         abasEscondidas = sim
         if #available(iOS 18.0, *) { abas.setTabBarHidden(sim, animated: animado) } else { abas.tabBar.isHidden = sim }
+    }
+
+    /// Preparo em andamento: fica encaixado no menu de baixo, como a música no app Música.
+    private let continuar = BarraDeContinuar()
+    static var vidro: Bool { if #available(iOS 26.0, *) { return true } else { return false } }
+
+    func figura(_ imagem: UIImage?) { continuar.imagem.image = imagem }
+
+    private func mostraContinuar(_ c: Tela.Continuar?) {
+        guard #available(iOS 26.0, *) else { return }
+        if let c {
+            continuar.nome.text = c.nome
+            continuar.detalhe.text = c.detalhe
+            continuar.accessibilityLabel = "Continuar \(c.nome), \(c.detalhe)"
+            guard abas.bottomAccessory == nil else { return }
+            continuar.toque = { [weak self] in self?.js("toque", "#cookbar .cb-go") }
+            abas.setBottomAccessory(UITabAccessory(contentView: continuar), animated: true)
+        } else if abas.bottomAccessory != nil {
+            abas.setBottomAccessory(nil, animated: true)
+        }
+    }
+
+    // MARK: Botões do rodapé
+
+    private func montaRodape() {
+        rodape.translatesAutoresizingMaskIntoConstraints = false
+        rodape.alpha = 0
+        rodape.toque = { [weak self] in self?.js("toque", $0) }
+        view.addSubview(rodape)
+        let embaixo = rodape.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
+        embaixo.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            embaixo,
+            rodape.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor, constant: -16),
+            rodape.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 20),
+            rodape.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20)
+        ])
+        if #available(iOS 26.0, *) {
+            let borda = UIScrollEdgeElementContainerInteraction()
+            borda.scrollView = web.webView?.scrollView
+            borda.edge = .bottom
+            rodape.addInteraction(borda)
+        }
     }
 
     // MARK: Barra do topo
@@ -201,6 +256,9 @@ final class Navegacao: UIViewController {
         }
         if antes.fundo != nova.fundo { poeFundo(nova.fundo) }
         topo.isHidden = false
+        topo.overrideUserInterfaceStyle = nova.escura ? .dark : .unspecified
+        mostraContinuar(nova.coberta ? nil : nova.continuar)
+        rodape.mostra(nova.coberta ? [] : nova.rodape)
         let alfa: CGFloat = nova.coberta ? 0 : 1
         if antes.pagina.isEmpty {
             abas.view.alpha = alfa; topo.alpha = alfa
@@ -254,11 +312,25 @@ final class Navegacao: UIViewController {
         }
     }
 
-    func entra() {
+    /// "lado": tela mais funda; "sobe" e "desce": telas que abrem por cima, como o preparo e o editor.
+    func entra(_ modo: String) {
         guard let f = foto else { termina(); return }
         solta()
         if UIAccessibility.isReduceMotionEnabled {
             UIView.animate(withDuration: 0.2, animations: { f.alpha = 0 }, completion: { _ in self.termina() })
+            return
+        }
+        if modo != "lado" {
+            let baixo = CGAffineTransform(translationX: 0, y: view.bounds.height)
+            topo.alpha = 0; rodape.alpha = 0
+            UIView.animate(withDuration: 0.25, delay: 0.2) { self.topo.alpha = 1; self.rodape.alpha = self.rodape.vazio ? 0 : 1 }
+            if modo == "sobe" {
+                view.insertSubview(f, belowSubview: web.view)
+                web.view.transform = baixo
+                desliza(0.42) { self.web.view.transform = .identity }
+            } else {
+                desliza(0.36) { f.transform = baixo }
+            }
             return
         }
         view.insertSubview(f, belowSubview: web.view)
@@ -354,10 +426,92 @@ final class Navegacao: UIViewController {
         })
     }
 
+    // MARK: Folhas
+
+    /// A folha é do sistema (barra, alça, arrastar para fechar). Enquanto está aberta, a página do app mora
+    /// dentro dela e, no lugar da página, fica uma foto da tela.
+    private var folha: Folha?
+    private var fotoDaFolha: UIView?
+
+    func preparaFolha() {
+        guard fotoDaFolha == nil, folha == nil, let f = web.view.snapshotView(afterScreenUpdates: false) else { return }
+        f.frame = view.bounds
+        view.insertSubview(f, aboveSubview: web.view)
+        fotoDaFolha = f
+    }
+
+    func cancelaFolha() { fotoDaFolha?.removeFromSuperview(); fotoDaFolha = nil }
+
+    func abreFolha(_ d: DadosDaFolha) {
+        guard folha == nil else { mudaFolha(d); return }
+        let nova = Folha()
+        folha = nova
+        nova.toque = { [weak self] in self?.js("folhaToque", 0) }
+        nova.mediu = { [weak self] topo, baixo in self?.js("medidasFolha", ["topo": topo, "baixo": baixo]) }
+        nova.arrastada = { [weak self] in self?.voltaDaFolha(animada: false) }
+        nova.loadViewIfNeeded()
+        muda(web, para: nova, em: nova.view)
+        if let rolagem = web.webView?.scrollView {
+            nova.setContentScrollView(rolagem, for: .top)
+            if #available(iOS 26.0, *) { rolagem.topEdgeEffect.isHidden = false; rolagem.topEdgeEffect.style = .soft }
+        }
+        nova.mostra(d)
+        let barra = UINavigationController(rootViewController: nova)
+        barra.presentationController?.delegate = nova
+        nova.ajusta(barra.sheetPresentationController)
+        present(barra, animated: true)
+    }
+
+    func mudaFolha(_ d: DadosDaFolha) { folha?.mostra(d) }
+
+    func fechaFolha() { voltaDaFolha(animada: true) }
+
+    private func voltaDaFolha(animada: Bool) {
+        guard let f = folha else { cancelaFolha(); js("folhaSaiu", 0); return }
+        if animada, let retrato = f.view.snapshotView(afterScreenUpdates: false) { f.view.addSubview(retrato) }
+        folha = nil
+        view.endEditing(true)
+        muda(web, para: self, em: view)
+        view.insertSubview(ancora, belowSubview: web.view)
+        poeFundo(tela.fundo)
+        web.webView?.callAsyncJavaScript("await NATIVO.folhaSaiu()", in: nil, in: .page) { [weak self] _ in
+            guard let self else { return }
+            let foto = self.fotoDaFolha
+            self.fotoDaFolha = nil
+            UIView.animate(withDuration: 0.2, animations: { foto?.alpha = 0 }, completion: { _ in foto?.removeFromSuperview() })
+            let acabou = { [weak self] in self?.js("folhaAcabou", 0); return () }
+            if animada, self.presentedViewController != nil { self.dismiss(animated: true, completion: acabou) } else { acabou() }
+        }
+    }
+
+    private func muda(_ filho: UIViewController, para pai: UIViewController, em lugar: UIView) {
+        filho.willMove(toParent: nil)
+        filho.removeFromParent()
+        pai.addChild(filho)
+        lugar.insertSubview(filho.view, at: 0)
+        filho.view.transform = .identity
+        filho.view.frame = lugar.bounds
+        filho.didMove(toParent: pai)
+        pai.setNeedsStatusBarAppearanceUpdate()
+    }
+
+    /// Quem pode abrir um aviso agora: a folha aberta ou esta tela.
+    private var frente: UIViewController {
+        var v: UIViewController = self
+        while let p = v.presentedViewController, !p.isBeingDismissed { v = p }
+        return v
+    }
+
     // MARK: Listas de escolha e confirmações
 
     /// Responde com o número da opção escolhida, ou -1.
     func escolher(_ p: Escolha, _ responde: @escaping (Int) -> Void) {
+        if presentedViewController?.isBeingDismissed == true {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+                if let self { self.escolher(p, responde) } else { responde(-1) }
+            }
+            return
+        }
         if p.menu, #available(iOS 17.4, *), let origem = p.origem {
             abreMenu(p, origem, responde)
             return
@@ -373,11 +527,12 @@ final class Navegacao: UIViewController {
             if let id = p.botao, let item = itensDoTopo[id] {
                 balao.sourceItem = item
             } else {
-                balao.sourceView = view
-                balao.sourceRect = p.origem ?? CGRect(x: view.bounds.midX, y: view.bounds.maxY - 80, width: 1, height: 1)
+                let onde: UIView = web.view
+                balao.sourceView = onde
+                balao.sourceRect = p.origem ?? CGRect(x: onde.bounds.midX, y: onde.bounds.maxY - 80, width: 1, height: 1)
             }
         }
-        present(folha, animated: true)
+        frente.present(folha, animated: true)
     }
 
     @available(iOS 17.4, *)
@@ -392,6 +547,7 @@ final class Navegacao: UIViewController {
         let filhos: [UIMenuElement] = grupos.count == 1 && grupos[0].0.isEmpty
             ? grupos[0].1 : grupos.map { UIMenu(title: $0.0, options: .displayInline, children: $0.1) }
         ancora.menu = UIMenu(title: p.titulo ?? "", children: filhos)
+        web.view.superview?.insertSubview(ancora, belowSubview: web.view)
         ancora.frame = origem
         ancora.fechou = { uma(-1) }
         ancora.performPrimaryAction()
@@ -410,7 +566,7 @@ extension Navegacao: UITabBarControllerDelegate, UINavigationBarDelegate, UIGest
     func position(for bar: UIBarPositioning) -> UIBarPosition { .topAttached }
 
     func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
-        tela.deslizar && !tela.coberta && !segura && presentedViewController == nil
+        tela.deslizar && !tela.coberta && !segura && fotoDaFolha == nil && presentedViewController == nil
     }
 }
 
@@ -454,7 +610,10 @@ struct Tela {
     var pagina = "", titulo = ""
     var aba: String?, voltar: String?
     var compras = 0
-    var deslizar = false, fundo = false, coberta = false
+    var deslizar = false, fundo = false, coberta = false, escura = false
+    struct Continuar { var nome: String, detalhe: String }
+    var continuar: Continuar?
+    var rodape: [Rodape.Acao] = []
     var esquerda: Botao?
     var botoes: [Botao] = []
 
@@ -468,6 +627,9 @@ struct Tela {
         deslizar = d["deslizar"] as? Bool ?? false
         fundo = d["fundo"] as? Bool ?? false
         coberta = d["coberta"] as? Bool ?? false
+        escura = d["escura"] as? Bool ?? false
+        if let c = d["continuar"] as? [String: Any] { continuar = Continuar(nome: c["nome"] as? String ?? "", detalhe: c["detalhe"] as? String ?? "") }
+        rodape = (d["rodape"] as? [Any] ?? []).compactMap { Rodape.Acao($0) }
         esquerda = Botao(d["esquerda"])
         botoes = (d["botoes"] as? [Any] ?? []).compactMap { Botao($0) }
     }

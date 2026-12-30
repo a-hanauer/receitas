@@ -13,14 +13,15 @@ class ReceitasPlugin: CAPPlugin, CAPBridgedPlugin {
     let pluginMethods: [CAPPluginMethod] = [
         "lerEstado", "salvarEstado", "salvarFoto", "lerFoto", "apagarFoto", "apagarFotos",
         "marcarAlarme", "cancelarAlarme", "abrirAjustes", "manterTela", "vibrar", "compartilhar",
-        "barras", "antesDeEntrar", "entrar", "escolher"
+        "barras", "antesDeEntrar", "entrar", "escolher",
+        "controles", "focar", "figura", "folhaPrepara", "folhaCancela", "folhaAbre", "folhaMuda", "folhaFecha"
     ].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
 
     // MARK: Navegação
 
     private func navegacao(_ call: CAPPluginCall, _ faz: @escaping (Navegacao) -> Void) {
         DispatchQueue.main.async {
-            guard let tela = self.bridge?.viewController?.parent as? Navegacao else { return call.reject("Sem barras") }
+            guard let tela = Navegacao.atual else { return call.reject("Sem barras") }
             faz(tela)
         }
     }
@@ -31,7 +32,31 @@ class ReceitasPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func antesDeEntrar(_ call: CAPPluginCall) { navegacao(call) { $0.antesDeEntrar(); call.resolve() } }
-    @objc func entrar(_ call: CAPPluginCall) { navegacao(call) { $0.entra(); call.resolve() } }
+    @objc func entrar(_ call: CAPPluginCall) { navegacao(call) { $0.entra(call.getString("modo") ?? "lado"); call.resolve() } }
+
+    @objc func controles(_ call: CAPPluginCall) {
+        let lista = ((call.jsObjectRepresentation as [String: Any])["lista"] as? [Any] ?? []).compactMap { Controle($0) }
+        navegacao(call) { $0.controles.mostra(lista); call.resolve() }
+    }
+
+    @objc func focar(_ call: CAPPluginCall) { navegacao(call) { $0.controles.foca(call.getString("id") ?? ""); call.resolve() } }
+
+    @objc func figura(_ call: CAPPluginCall) {
+        let imagem = call.getString("dados").flatMap { Data(base64Encoded: $0) }.flatMap { UIImage(data: $0) }
+        navegacao(call) { $0.figura(imagem); call.resolve() }
+    }
+
+    @objc func folhaPrepara(_ call: CAPPluginCall) { navegacao(call) { $0.preparaFolha(); call.resolve() } }
+    @objc func folhaCancela(_ call: CAPPluginCall) { navegacao(call) { $0.cancelaFolha(); call.resolve() } }
+    @objc func folhaFecha(_ call: CAPPluginCall) { navegacao(call) { $0.fechaFolha(); call.resolve() } }
+    @objc func folhaAbre(_ call: CAPPluginCall) {
+        let d = DadosDaFolha(call.jsObjectRepresentation as [String: Any])
+        navegacao(call) { $0.abreFolha(d); call.resolve() }
+    }
+    @objc func folhaMuda(_ call: CAPPluginCall) {
+        let d = DadosDaFolha(call.jsObjectRepresentation as [String: Any])
+        navegacao(call) { $0.mudaFolha(d); call.resolve() }
+    }
 
     @objc func escolher(_ call: CAPPluginCall) {
         let pedido = Escolha(call.jsObjectRepresentation as [String: Any])

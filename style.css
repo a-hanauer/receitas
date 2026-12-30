@@ -949,3 +949,23 @@ body.tabs-on .cta-bar{bottom:0;padding-bottom:calc(14px + var(--safe-b))}
 /* Ajustes: abrir arquivo de backup */
 .arq-in{position:relative;overflow:hidden}
 .arq-in input{position:absolute;inset:0;opacity:0;font-size:0;cursor:pointer}
+
+/* Acertos de espaço e alinhamento */
+.hj-main{padding-left:20px;padding-right:20px}
+.td-strip{margin:0 -20px;padding:0 20px 4px}
+.sh-body .seg+.search{margin-top:12px}
+.sheet .add-row+.chiprow{margin-top:12px}
+.rec-top .fchips{padding-bottom:4px}
+.res-n.pad{padding-top:14px}
+.rec-top .fchips{margin-bottom:0}
+.ing-h h2{font-size:20px}
+.ed-sec h2 em{font-family:Figtree,sans-serif;font-size:15px}
+.cook-body>p.cap{margin:10px 0 0;color:var(--muted);font-size:15px;line-height:1.45}
+.ing~.sub-btn,.ing~.sub-txt{margin-left:36px}
+.tones{display:grid;grid-template-columns:repeat(8,1fr);gap:8px}
+.tone{width:100%;max-width:40px;height:auto;aspect-ratio:1}
+.mcell.out{opacity:.4}
+.mcell.out.is-today,.mcell.out[aria-pressed=true]{opacity:1}
+textarea,.notes textarea,.ed textarea,.backup textarea{resize:none}
+.backup textarea{font-family:inherit}
+#exp{font-family:ui-monospace,Menlo,monospace}

@@ -38,6 +38,29 @@ if [ -n "${LOJA:-}" ]; then
   exit
 fi
 
+# Revisão de design: as telas e folhas de verdade, no claro e no escuro, e os testes de navegação.
+if [ -n "${TELAS:-}" ]; then
+  D="$(cat testes/loja.js)"; P="await new Promise(r=>setTimeout(r, 1500));"
+  ve(){ abrir "$1" "$D location.hash = '#/$2'; route(); await new Promise(r=>setTimeout(r, 700)); ${3:-} $P return 'ok'"; }
+  CK="S(REC('cenoura')).cookAt = 3; S(REC('cenoura')).cookTs = Date.now();"
+  ve t01-hoje ''; ve t02-busca receitas "document.querySelector('[data-busca]').click(); document.activeElement.blur();"; ve t03-receita r/cenoura; ve t04-rolada r/cenoura "scrollTo(0, 560);"
+  ve t05-continuar receitas "$CK refresh();"; ve t06-ajustes ajustes; ve t07-preparo r/cenoura "startCook(REC('cenoura'));"; ve t08-nova nova; ve t09-mes calendario "CAL.view = 'month'; refresh();"
+  ve f01-adicionar calendario "openAddSheet(todayIso());"; ve f02-planejar r/moqueca "openPlanSheet(REC('moqueca'));"; ve f03-forma r/cenoura "openPanSheet(REC('cenoura'));"; ve f04-comprar compras "openBuySheet();"
+  ve f05-fim r/cenoura "openCook(REC('cenoura'), 9); openFinish();"; ve f06-ingredientes r/cenoura "openCook(REC('cenoura'), 2); openIngSheet();"; ve f07-incerto compras "openIncerto('alho');"
+  ve f08-foto r/cenoura "viewPhoto(document.querySelector('.rh-art img').src);"
+  xcrun simctl ui "$SIM" appearance dark
+  ve e01-hoje ''; ve e02-busca receitas "document.querySelector('[data-busca]').click();"; ve e03-receita r/moqueca "scrollTo(0, 250);"; ve e04-continuar compras "$CK refresh();"; ve e05-ajustes ajustes; ve e06-planejar r/moqueca "openPlanSheet(REC('moqueca'));"; ve e07-adicionar calendario "openAddSheet(todayIso());"; ve e08-preparo r/cenoura "startCook(REC('cenoura'));"
+  xcrun simctl ui "$SIM" appearance light
+  xcrun simctl terminate "$SIM" "$ID" 2>/dev/null || true
+  TELA=ok
+  TEST_RUNNER_CAPTURAS="$PWD/capturas" xcodebuild test-without-building -project ios/App/App.xcodeproj -scheme App -destination "id=$SIM" \
+    -derivedDataPath ios/App/build -only-testing:Tela/NavegacaoTests > capturas/tela.log 2>&1 || TELA=falhou
+  grep -aE "Test Case|error:" capturas/tela.log | cut -c1-300 || true
+  xcrun simctl shutdown "$SIM"
+  ! grep -aq 'TESTE erro' capturas/*.log && [ "$TELA" = ok ]
+  exit
+fi
+
 abrir ponte "$(cat testes/ponte.js)"
 # Apaga a cópia de trabalho, como o iPhone faz quando falta espaço: os dados têm de voltar do arquivo.
 abrir recupera-1 "DB.extras.push({id:'zz', n:'Item de teste', done:false}); save(); await new Promise(r=>setTimeout(r, 900)); localStorage.clear(); return 'apagado'"

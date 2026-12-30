@@ -70,15 +70,36 @@
     ['.top [data-busca]', el=>el.getAttribute('aria-expanded')==='true' ? 'xmark' : 'magnifyingglass'],
     ['.ch-acts a[href^="#/editar/"]', 'pencil'], ['.ch-acts [data-act=share]', 'square.and.arrow.up'],
     ['.ch-acts [data-act=fav]', el=>el.getAttribute('aria-pressed')==='true' ? 'heart.fill' : 'heart'],
-    ['.top [data-act=add]', 'plus', true]
+    ['.top [data-act=add]', 'plus', true], ['.ed-actions [data-act=save]', 'checkmark', true]
   ];
+  const RODAPE = ['#app .cta-bar [data-act=drop]', '#app .cta-bar [data-act=cook]'], RODAPE_PREPARO = ['#cook [data-act=prev]', '#cook [data-act=next]'];
   const PREPARO = [['#cook [data-act=ings]', 'carrot'], ['#cook [data-act=steps]', 'list.number']];
   const botao = ([q, icone, destaque]) => { const el = $1(q); if(!el) return null;
     const i = typeof icone==='function' ? icone(el) : icone;
     return {id:q, icone:i, rotulo:el.getAttribute('aria-label') || el.textContent.trim(), destaque:!!destaque, ativo:i==='heart.fill'} };
   const hash = () => location.hash || '#/';
   let med = {topo:0, baixo:0}, ultima = '';
+  const acao = q => { const el = $1(q); return el && {id:q, rotulo:el.textContent.trim(), destaque:el.classList.contains('primary'), ligado:!el.disabled} };
+  function continuar(){
+    const b = $1('#cookbar:not([hidden]) .cb-go'); if(!b || !med.vidro) return null;
+    figura(b.querySelector('.swatch img,.swatch svg'), b.getAttribute('href').split('/')[2]);
+    return {nome:b.querySelector('b').textContent, detalhe:b.querySelector('small').textContent.trim()};
+  }
+  /* O desenho da receita vai para a barra do iOS como imagem, uma vez por receita. */
+  let figuraDe = '';
+  function figura(el, id){
+    if(!el || figuraDe===id) return;
+    figuraDe = id;
+    const im = new Image();
+    im.onload = () => { const k = document.createElement('canvas'); k.width = k.height = 120; k.getContext('2d').drawImage(im, 0, 0, 120, 120);
+      try{ chama('figura', {dados:k.toDataURL('image/png').split(',')[1]}).catch(()=>{}) }catch(e){} };
+    if(el.src){ im.src = el.src; return }
+    const c = el.cloneNode(true); c.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); c.setAttribute('width', 120); c.setAttribute('height', 120);
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(c));
+  }
   function descreve(){
+    const foto = $1('.ph-view');
+    if(foto) return {pagina:'foto', aba:null, voltar:null, deslizar:false, escura:true, esquerda:{id:'.ph-view button', icone:'xmark', rotulo:'Fechar', destaque:false, ativo:false}, botoes:[], rodape:[], titulo:'', compras:0, fundo:false, coberta:false};
     const cook = $1('#cook:not([hidden])'), voltar = !cook && $1('#app a.back[href]'), aba = !cook && $1('#tabbar:not([hidden]) a[aria-current=page]');
     const h1 = $1('#app h1'), selo = $1('#tabbar .badge'), ilustra = $1('.hj-cloth,.rhero,.cat-top');
     const limite = med.topo || 100, passou = el => el.getBoundingClientRect().bottom <= limite;
@@ -92,21 +113,86 @@
       botoes: (cook ? PREPARO : BOTOES).map(botao).filter(Boolean),
       titulo: cook ? $1('#cook .cook-n').textContent : fundo ? (h1 ? (passou(h1) ? h1.textContent.trim() : '') : 'Hoje') : '',
       compras: selo && !selo.hidden ? +selo.textContent || 0 : 0,
-      fundo, coberta: !!$1('.sheet-wrap,.ph-view,#ring:not([hidden])')
+      rodape: (cook ? RODAPE_PREPARO : RODAPE).map(acao).filter(Boolean),
+      continuar: aba ? continuar() : null,
+      fundo, coberta: !!$1('#ring:not([hidden])')
     };
   }
   let quadro = 0;
   function atualiza(){
     quadro = 0;
     if(!$1('#app *')) return;
+    controles();
+    if(F){ medeFolha(); return }
     const d = descreve(), json = JSON.stringify(d);
     if(json===ultima) return;
     ultima = json; chama('barras', d).catch(()=>{});
   }
   const pede = () => { if(!quadro) quadro = requestAnimationFrame(atualiza) };
+  /* Controles do iOS dentro da página: a página guarda o lugar e o Swift desenha por cima o seletor,
+     a chave e o campo de busca de verdade, que rolam junto. */
+  let CT = {}, ultimos = '';
+  function controles(){
+    if(F && !F.visivel) return;   // a folha está abrindo ou fechando
+    const raiz = F ? F.wrap : $1('#cook:not([hidden]),.ph-view,#ring:not([hidden])') ? null : $1('#app'), lista = [];
+    CT = {};
+    if(raiz) raiz.querySelectorAll('.seg,.switch,.search input').forEach((el, i)=>{
+      const tipo = el.matches('.seg') ? 'seletor' : el.matches('.switch') ? 'chave' : 'busca', cx = tipo==='busca' ? el.parentNode : el, r = cx.getBoundingClientRect();
+      if(!r.width) return;
+      const id = tipo + '-' + (el.id || el.dataset.act || i), c = {id, tipo, x:r.x, y:r.y + scrollY, w:r.width, h:r.height};
+      if(tipo==='seletor'){ const b = [...el.querySelectorAll('button')]; c.opcoes = b.map(x=>x.textContent.trim()); c.marcada = b.findIndex(x=>x.matches('[aria-pressed=true],[aria-selected=true]')) }
+      else if(tipo==='chave'){ c.ligado = el.getAttribute('aria-checked')==='true'; c.rotulo = el.getAttribute('aria-label') || '' }
+      else Object.assign(c, {dica:el.placeholder, texto:el.value, digitado:el._digitado===el.value, pronto:el.enterKeyHint==='done'});
+      CT[id] = el; lista.push(c);
+    });
+    const json = JSON.stringify(lista);
+    if(json!==ultimos){ ultimos = json; chama('controles', {lista}).catch(()=>{}) }
+  }
+  addEventListener('focusin', e=>{ const el = e.target, id = Object.keys(CT).find(k=>CT[k]===el);
+    if(el.matches && el.matches('.search input')){ el.blur(); controles(); const k = id || Object.keys(CT).find(k=>CT[k]===el); if(k) chama('focar', {id:k}).catch(()=>{}) } });
+
+  /* Folhas: a página sai do lugar e só o conteúdo da folha fica visível; o Swift leva a página para dentro
+     de uma folha do iOS, com uma foto da tela por trás. F: {wrap, y, h, visivel, fim} */
+  let F = null, SAINDO = null;
+  const folhaLivre = async () => { while(F || SAINDO) await (SAINDO || F.fim) };
+  const raizHtml = document.documentElement;
+  const folhaDe = w => { const b = w.querySelector('.sh-done'), t = w.querySelector('.sh-head h2');
+    return {titulo:t ? t.textContent : '', botao:b ? b.getAttribute('aria-label') : null, pronto:!!b && b.classList.contains('gl-ok'), grande:!!w.querySelector('.sheet.tall'), altura:alturaDe(w)} };
+  const alturaDe = w => { const s = w.querySelector('.sheet'), e = getComputedStyle(s); return Math.ceil(s.getBoundingClientRect().height - parseFloat(e.paddingTop) - parseFloat(e.paddingBottom)) };
+  function medeFolha(){
+    if(!F.visivel) return;
+    const d = folhaDe(F.wrap), json = JSON.stringify(d);
+    if(json!==F.json){ F.json = json; chama('folhaMuda', d).catch(()=>{}) }
+  }
+  async function abreFolha(wrap){
+    if(F && !F.saindo){   // já há uma folha: troca só o conteúdo
+      clearTimeout(F.relogio); if(F.wrap && F.wrap!==wrap) F.wrap.remove();
+      F.wrap = wrap; if(F.pronta){ F.visivel = true; scrollTo(0, 0) } else wrap.classList.add('espera');
+      pede(); return;
+    }
+    wrap.classList.add('espera');
+    await folhaLivre();
+    if(!wrap.isConnected) return;
+    const f = F = {wrap, h:hash(), y:scrollY, visivel:false}; f.fim = new Promise(ok=>{ f.ok = ok });
+    await chama('folhaPrepara').catch(()=>{});
+    if(!f.wrap || !f.wrap.isConnected){ f.saindo = true; await chama('folhaCancela').catch(()=>{}); F = null; f.ok(); return }
+    f.wrap.classList.remove('espera'); raizHtml.classList.add('folha'); scrollTo(0, 0);
+    f.pronta = f.visivel = true; controles();
+    await pinta();
+    const d = folhaDe(f.wrap); f.json = JSON.stringify(d);
+    await chama('folhaAbre', d).catch(()=>{});
+  }
+  function fechaFolha(wrap){
+    if(!F || F.wrap!==wrap || !F.pronta){ wrap.remove(); return }
+    F.visivel = false; wrap.style.pointerEvents = 'none';
+    if(!F.saindo) F.relogio = setTimeout(()=>{ if(F){ F.saindo = true; chama('folhaFecha').catch(()=>{}) } }, 0);
+  }
+
   addEventListener('scroll', pede, {passive:true});
+  addEventListener('resize', pede); addEventListener('input', pede);
+  document.fonts.ready.then(pede);
   addEventListener('hashchange', pede);
-  new MutationObserver(pede).observe(document.body, {childList:true, subtree:true, attributes:true, attributeFilter:['hidden', 'aria-pressed', 'aria-expanded', 'aria-current']});
+  new MutationObserver(pede).observe(document.body, {childList:true, subtree:true, attributes:true, attributeFilter:['hidden', 'aria-pressed', 'aria-expanded', 'aria-current', 'aria-selected', 'aria-checked', 'disabled']});
 
   // Transições: a lista volta na altura em que estava
   const alturas = {}, pinta = () => new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));
@@ -117,10 +203,20 @@
     addEventListener('hashchange', depois); location.hash = h;
   });
   const nivel = h => { const p = h.replace(/^#\/?/, '').split('/'); return p[0]==='r' ? (p[2] ? 9 : 2) : p[0]==='ajustes' || (p[0]==='receitas' && p[1]) ? 1 : p[0]==='nova' || p[0]==='editar' || p[0]==='versao' ? 9 : 0 };
-  let saiu = null, tocado = null;
+  let saiu = null, tocado = null, veio = '#/';
+  /* Muda de tela com a transição do iOS: 'lado' (padrão), 'sobe' ou 'desce'. */
+  async function ir(para, modo='lado'){
+    if(hash()===para) return;
+    if(!(F && F.visivel)) await folhaLivre();
+    const n = nivel(para);
+    alturas[hash()] = scrollY; if(n===9 && nivel(hash())!==9) veio = hash();
+    await chama('antesDeEntrar').catch(()=>{});
+    await vai(para, modo==='desce' ? alturas[para] : 0);
+    chama('entrar', {modo}).catch(()=>{});
+  }
   Object.assign(NATIVO, {
     medidas(m){
-      med = m; const r = document.documentElement.style;
+      med = m; raizHtml.classList.toggle('vidro', !!m.vidro); const r = document.documentElement.style;
       r.setProperty('--safe-t', m.seguroTopo + 'px'); r.setProperty('--safe-b', m.seguroBaixo + 'px');
       r.setProperty('--nav-t', m.topo + 'px'); if(m.baixo) r.setProperty('--nav-b', m.baixo + 'px');
       if(typeof updateCookbar==='function') updateCookbar();
@@ -131,6 +227,30 @@
       const a = $1(`#tabbar a[data-tab=${nome}]`); if(!a) return;
       if(hash()===a.getAttribute('href')) scrollTo({top:0, behavior:'smooth'}); else location.hash = a.getAttribute('href');
     },
+    ir, abreFolha, fechaFolha,
+    fecha(){ ir(veio, 'desce') },
+    medidasFolha(m){ const r = raizHtml.style; r.setProperty('--folha-t', m.topo + 'px'); r.setProperty('--folha-b', m.baixo + 'px'); pede() },
+    folhaToque(){ const b = F && F.visivel && F.wrap.querySelector('.sh-done'); if(b) b.click() },
+    /* A página voltou para o lugar: por botão (o app já fechou) ou porque a pessoa arrastou a folha. */
+    async folhaSaiu(){
+      const f = F; if(!f) return;
+      f.saindo = true; f.visivel = false;
+      if(SHEET && SHEET.wrap===f.wrap) closeSheet();
+      raizHtml.classList.remove('folha'); f.wrap.remove();
+      scrollTo(0, hash()===f.h ? f.y : 0);
+      SAINDO = f.fim; F = null; ultima = ultimos = ''; await pinta(); atualiza();
+      f.relogio = setTimeout(NATIVO.folhaAcabou, 1500); SAINDO.f = f;
+    },
+    folhaAcabou(){ if(SAINDO){ const f = SAINDO.f; SAINDO = null; clearTimeout(f.relogio); f.ok() } },
+    controle(id, valor){
+      const el = CT[id]; if(!el) return;
+      tocado = {};
+      if(el.matches('.seg')){ const b = el.querySelectorAll('button')[valor]; if(b) b.click() }
+      else if(el.matches('.switch')) el.click();
+      else { el.value = el._digitado = valor; el.dispatchEvent(new Event('input', {bubbles:true})) }
+      pede();
+    },
+    enviar(id){ const el = CT[id]; if(el && el.form) el.form.requestSubmit() },
     async volta(){ const a = $1('#app a.back[href]'); if(!a) return; saiu = {h:hash(), y:scrollY}; const para = a.getAttribute('href'); await vai(para, alturas[para]) },
     async desfazVolta(){ if(saiu) await vai(saiu.h, saiu.y); saiu = null },
     /* Lista de escolha do iOS. menu:true abre o menu suspenso no lugar tocado; senão, pergunta com botões. */
@@ -146,11 +266,8 @@
     const a = e.target.closest('a[href^="#/"]');
     if(!a || e.defaultPrevented || a.closest('.sheet-wrap,#tabbar') || a.matches('.back')) return;
     const de = nivel(hash()), para = a.getAttribute('href'), n = nivel(para);
-    if(n===9 || n===0 || n < de || para===hash()) return;
-    e.preventDefault(); alturas[hash()] = scrollY;
-    await chama('antesDeEntrar').catch(()=>{});
-    await vai(para, 0);
-    chama('entrar').catch(()=>{});
+    if(n!==9 && (n===0 || n < de) || para===hash()) return;
+    e.preventDefault(); ir(para, n===9 ? 'sobe' : 'lado');
   });
 
   const lista = document.currentScript.dataset.scripts.split(' ');

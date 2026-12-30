@@ -13,11 +13,11 @@ concurrency:
 jobs:
   simulador:
     # Só roda quando a mensagem do commit pede, para não encher o e-mail de avisos.
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[simulador]') || contains(github.event.head_commit.message, '[loja]')
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[simulador]') || contains(github.event.head_commit.message, '[loja]') || contains(github.event.head_commit.message, '[telas]')
     strategy:
       fail-fast: false
       matrix:
-        maquina: [xcode-27, macos-26]
+        maquina: ${{ fromJSON(contains(github.event.head_commit.message, '[telas]') && '["xcode-27"]' || '["xcode-27", "macos-26"]') }}
     runs-on: ${{ matrix.maquina }}
     timeout-minutes: 45
     steps:
@@ -42,6 +42,7 @@ jobs:
         working-directory: iphone
         env:
           LOJA: ${{ contains(github.event.head_commit.message, '[loja]') && '1' || '' }}
+          TELAS: ${{ contains(github.event.head_commit.message, '[telas]') && '1' || '' }}
         run: bash simulador.sh
       - name: Miniaturas no registro
         if: always()

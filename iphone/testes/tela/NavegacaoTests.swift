@@ -78,11 +78,62 @@ final class NavegacaoTests: XCTestCase {
         XCTAssertTrue(app.buttons["Tirar das favoritas"].exists)
     }
 
-    func test3ComprasEPreparo() {
+    private func botao(_ id: String) -> XCUIElement { app.buttons.matching(identifier: id).firstMatch }
+
+    func test3Folhas() {
         toca(app.tabBars.buttons["Compras"], "a aba Compras")
         toca(app.navigationBars.buttons["Adicionar"], "Adicionar")
+        XCTAssertTrue(app.navigationBars["Adicionar"].waitForExistence(timeout: 10), "A folha não abriu")
+        let busca = app.searchFields.firstMatch
+        toca(busca, "a busca")
+        busca.typeText("Item de teste\n")
+        espera(1)
+        foto("nav-folha-busca")
+        XCTAssertTrue(pagina("Item de teste na lista").exists || pagina("Tornar frequente").exists, "O item não entrou na lista")
+        toca(app.navigationBars["Adicionar"].buttons["Pronto"], "Pronto")
         espera(1.5)
-        foto("nav-folha")
-        XCTAssertTrue(pagina("Buscar ou digitar").exists || app.searchFields.count > 0 || app.textFields.count > 0, "A folha não abriu")
+        foto("nav-folha-fechada")
+        XCTAssertFalse(app.navigationBars["Adicionar"].exists, "A folha não fechou")
+        toca(pagina("Ver tudo"), "Ver tudo")
+        XCTAssertTrue(app.navigationBars["Em casa"].waitForExistence(timeout: 10), "A segunda folha não abriu")
+        espera(1)
+        app.navigationBars["Em casa"].coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.98)))
+        espera(1.5)
+        foto("nav-folha-arrastada")
+        XCTAssertFalse(app.navigationBars["Em casa"].exists, "Arrastar não fechou a folha")
+        toca(app.tabBars.buttons["Receitas"], "a aba Receitas")
+        XCTAssertTrue(pagina("Peixes").waitForExistence(timeout: 10), "O app parou depois da folha")
+    }
+
+    func test4Preparo() {
+        toca(app.tabBars.buttons["Receitas"], "a aba Receitas")
+        toca(pagina("Peixes"), "a seção Peixes")
+        espera(1.5)
+        toca(app.webViews.links.matching(NSPredicate(format: "label CONTAINS 'min'")).firstMatch, "uma receita")
+        espera(1.5)
+        app.swipeUp()
+        espera(1)
+        toca(app.segmentedControls.buttons["Preparo"], "a parte Preparo")
+        espera(0.8)
+        foto("nav-seletor")
+        toca(botao("#app .cta-bar [data-act=cook]"), "Começar preparo")
+        XCTAssertTrue(botao("#cook [data-act=next]").waitForExistence(timeout: 10), "O preparo não abriu")
+        espera(1)
+        toca(botao("#cook [data-act=next]"), "Próximo passo")
+        espera(0.8)
+        foto("nav-preparo")
+        toca(app.navigationBars.buttons["Todos os passos"], "Todos os passos")
+        espera(1.5)
+        foto("nav-passos")
+        toca(app.navigationBars["Passos"].buttons["Fechar"], "Fechar")
+        espera(1.2)
+        toca(app.navigationBars.buttons["Minimizar preparo"], "Minimizar")
+        espera(2)
+        foto("nav-continuar")
+        if #available(iOS 26.0, *) {
+            toca(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Continuar '")).firstMatch, "a barra Continuar")
+            XCTAssertTrue(botao("#cook [data-act=next]").waitForExistence(timeout: 10), "Continuar não voltou ao preparo")
+        }
     }
 }

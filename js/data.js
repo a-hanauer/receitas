@@ -939,10 +939,10 @@ R({id:'caramel-slice', cat:'doces', meals:['lanche'], name:'Caramel slice', desc
        ['meio',290,null,'ou ao leite'],['manteiga',25,null,'para a cobertura','mcob']],
   steps:[
     {t:'Formas', d:'Unte as formas redondas de 25 cm e 20 cm e forre com papel manteiga. Se não tiverem fundo removível, deixe duas tiras de papel cruzadas sobrando para fora, como alças.'},
-    {t:'Base', d:'Derreta {mbase} com {abase} em fogo médio até o açúcar dissolver. Tire do fogo e misture {farinha} e {amendoim}.'},
+    {t:'Base', d:'Numa panela, em fogo médio, derreta {mbase} com {abase} até não sentir mais os grãos de açúcar. Desligue e junte {farinha} e {amendoim}, mexendo até virar uma farofa úmida.'},
     {t:'Asse a base', d:'Divida pesando direto na forma: {g415} na de 25 cm e {g265} na de 20 cm. Aperte bem com o fundo de um copo, para não esfarelar. Asse até dourar nas bordas.', timer:900},
-    {t:'Caramelo', d:'Enquanto a base assa, derreta {mcar}, {acar} e {mel} numa panela de fundo grosso em fogo médio-baixo, até ferver de leve. O mel queima mais rápido que o golden syrup: não se afaste.'},
-    {t:'Engrosse', d:'Junte {lc} e mexa sem parar até surgirem bolhas grandes. Depois cozinhe mais 1 minuto.', timer:300},
+    {t:'Caramelo', d:'Com a base no forno, leve {mcar}, {acar} e {mel} a uma panela de fundo grosso, em fogo médio-baixo, até começar a borbulhar. O mel queima rápido: não se afaste.'},
+    {t:'Engrosse', d:'Junte {lc} e mexa sem parar, raspando o fundo, até a mistura soltar bolhas grandes. Conte mais 1 minuto e desligue.', timer:300},
     {t:'Monte', d:'Despeje o caramelo sobre as bases: {g730} na forma de 25 cm e {g470} na de 20 cm.'}],
   done:'Está pronto quando o caramelo dourar por cima.',
   after:[
@@ -951,10 +951,9 @@ R({id:'caramel-slice', cat:'doces', meals:['lanche'], name:'Caramel slice', desc
     {t:'Cobertura', d:'Derreta {meio} com {mcob} no micro-ondas em potência média-baixa, de 30 em 30 segundos, mexendo entre cada vez, até ficar liso. Espalhe sobre o caramelo: {g190} na forma de 25 cm e {g125} na de 20 cm.'},
     {t:'Gele até firmar', d:'Leve à geladeira por 45 a 60 minutos.', timer:2700},
     {t:'Corte', d:'Tire da geladeira 10 minutos antes, para o chocolate não rachar. Corte com faca aquecida em água quente e seca a cada corte.', timer:600}],
-  tips:['Use mel de sabor suave, como laranjeira ou silvestre claro, para não dominar o sabor. Xarope de glucose (Karo) ou melado de cana ficam mais perto do golden syrup original.',
+  tips:['Use mel de sabor suave, como laranjeira ou silvestre claro, para não dominar o sabor. Xarope de glucose (Karo) ou melado de cana também servem, no mesmo peso.',
         'Se o mascavo ficar forte demais, use metade mascavo e metade açúcar refinado.',
-        'Sem fermento, a base fica densa e crocante, como um biscoito amanteigado.',
-        'Adaptada da Caramel Slice da Chelsea (Nova Zelândia): 1,6 vez a receita, com caramelo para 2 latas inteiras.']});
+        'Sem fermento, a base fica densa e crocante, como um biscoito amanteigado.']});
 
 /* ---------- Novas (v5): gaúchas, proteicas e leves ---------- */
 
