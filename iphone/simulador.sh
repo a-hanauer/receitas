@@ -63,6 +63,7 @@ if [ -n "${TELAS:-}" ]; then
   ve s16-aviso-continuar compras "$CK refresh(); await new Promise(r=>setTimeout(r, 900)); toast('Alho: acabou, está na lista', {label:'Desfazer', fn(){}});"; ve s17-aviso-curto r/moqueca "toast('Receita salva', null, 6000);"
   ve s18-tema ajustes "DB.prefs.tema = 'escuro'; aplicaTema(); refresh(); await new Promise(r=>setTimeout(r, 2500)); DB.prefs.tema = 'sistema'; if(!matchMedia('(prefers-color-scheme:dark)').matches) throw 'o tema não mudou';"
   ve s19-tema-volta ajustes "aplicaTema(); scrollTo(0, 0);"
+  ve s20-botoes ajustes "scrollTo(0, 700);"; ve s21-notas r/moqueca "document.querySelectorAll('.seg button')[2].click(); scrollTo(0, 400);"
   xcrun simctl ui "$SIM" appearance dark
   ve e09-aviso compras "toast('Detergente saiu da lista', {label:'Desfazer', fn(){}});"; ve e10-rolada receitas "scrollTo(0, 300);"
   ve e01-hoje ''; ve e02-busca receitas "document.querySelector('[data-busca]').click();"; ve e03-receita r/moqueca "scrollTo(0, 250);"; ve e04-continuar compras "$CK refresh();"; ve e05-ajustes ajustes; ve e06-planejar r/moqueca "openPlanSheet(REC('moqueca'));"; ve e07-adicionar calendario "openAddSheet(todayIso());"; ve e08-preparo r/cenoura "startCook(REC('cenoura'));"
