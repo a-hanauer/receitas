@@ -810,10 +810,10 @@ function openAddSheet(day, meal){
       + `<div class="picks">${all.map(row).join('') || `<p class="empty">${AQ.now && !Object.keys(DB.pantry).length ? 'Marque em Compras o que tem em casa para ver o que dá para fazer.' : 'Nenhuma receita com esses filtros.'}</p>`}</div>`;
     el.querySelector('#asort').onchange = e=>{ RQ.sort = e.target.value; DB.prefs.sort = RQ.sort; save(); list(el) };
   };
-  openSheet(`<div class="sh-head"><h2>${day===todayIso() ? 'Hoje' : day===addDays(1) ? 'Amanhã' : cap(fmtD(day,{weekday:'long', day:'numeric', month:'short'}))}</h2><button class="sh-done" data-close>Fechar</button></div>
+  openSheet(`<div class="sh-head"><h2>${day===todayIso() ? 'Receita para hoje' : day===addDays(1) ? 'Receita para amanhã' : 'Receita para ' + fmtD(day,{day:'numeric', month:'long'})}</h2><button class="sh-done" data-close>Fechar</button></div>
     <div class="sh-body">
+      <label class="search">${ICON.search}<input id="aq" type="search" placeholder="Buscar receita ou ingrediente" autocomplete="off"></label>
       <div class="seg" id="ameal"><button data-kind="all" aria-pressed="true">Tudo</button>${KINDS.map(([k,l])=>`<button data-kind="${k}" aria-pressed="false">${l}</button>`).join('')}</div>
-      <label class="search mt">${ICON.search}<input id="aq" type="search" placeholder="Buscar receita ou ingrediente" autocomplete="off"></label>
       <div class="fchips" id="aflt"></div>
       <div id="plist2"></div></div>`, el=>{
     controls(el); list(el);
