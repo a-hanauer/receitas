@@ -497,6 +497,7 @@ final class Navegacao: UIViewController {
 
     private func muda(_ filho: UIViewController, para pai: UIViewController, em lugar: UIView) {
         filho.willMove(toParent: nil)
+        filho.view.removeFromSuperview()
         filho.removeFromParent()
         pai.addChild(filho)
         lugar.insertSubview(filho.view, at: 0)
