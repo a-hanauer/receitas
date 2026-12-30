@@ -62,6 +62,21 @@
     }
   };
 
+  /* No app a página passa por baixo do relógio. Depois que a ilustração do topo sai, uma faixa na cor
+     do fundo evita texto atrás da hora. */
+  const faixa = document.createElement('div');
+  faixa.style.cssText = 'position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);z-index:11;background:var(--bg);pointer-events:none;visibility:hidden';
+  document.body.appendChild(faixa);
+  let quadro = 0;
+  function verFaixa(){
+    quadro = 0;
+    const topo = document.querySelector('.hj-cloth,.rhero,.cat-top');
+    faixa.style.visibility = scrollY > 0 && !(topo && topo.getBoundingClientRect().bottom > faixa.offsetHeight) ? 'visible' : 'hidden';
+  }
+  const pedeFaixa = () => { if(!quadro) quadro = requestAnimationFrame(verFaixa) };
+  addEventListener('scroll', pedeFaixa, {passive:true});
+  addEventListener('hashchange', pedeFaixa);
+
   const lista = document.currentScript.dataset.scripts.split(' ');
   async function inicio(){
     try{ marcados = JSON.parse(localStorage.getItem('receitas:alarmes')) || {} }catch(e){}

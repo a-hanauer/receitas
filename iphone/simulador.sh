@@ -12,6 +12,9 @@ todos = [(v(k)[:2], k, x) for k in d if re.search(r'iOS-\d+-\d+$', k) for x in d
 k, x = max(todos, key=lambda t: ('Pro Max' in t[2]['name'], t[0], v(t[2]['name'])))[1:]
 print(x['udid']); print(k, x['name'], file=sys.stderr)")
 xcrun simctl bootstatus "$SIM" -b >/dev/null
+xcrun simctl spawn "$SIM" defaults write -g AppleLanguages -array pt-BR
+xcrun simctl spawn "$SIM" defaults write -g AppleLocale pt_BR
+xcrun simctl shutdown "$SIM"; xcrun simctl bootstatus "$SIM" -b >/dev/null
 xcrun simctl status_bar "$SIM" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 || true
 xcrun simctl install "$SIM" "$APP"
 
@@ -21,7 +24,7 @@ ESPERA="for(let i = 0; i < 100 && !(document.readyState==='complete' && document
 # nome da captura, JavaScript a rodar no app, segundos até a foto
 abrir(){
   xcrun simctl terminate "$SIM" "$ID" 2>/dev/null || true
-  SIMCTL_CHILD_TESTE_JS="$ESPERA $2" xcrun simctl launch --stderr="$PWD/capturas/$1.log" "$SIM" "$ID" >/dev/null
+  SIMCTL_CHILD_TESTE_JS="return await (window.__teste = (async()=>{ $ESPERA $2 })())" xcrun simctl launch --stderr="$PWD/capturas/$1.log" "$SIM" "$ID" >/dev/null
   sleep "${3:-9}"
   xcrun simctl io "$SIM" screenshot "capturas/$1.png" 2>/dev/null
   grep -a 'TESTE' "capturas/$1.log" || echo "$1: sem resultado"
@@ -32,8 +35,9 @@ abrir ponte "$(cat testes/ponte.js)" 25
 abrir recupera-1 "DB.extras.push({id:'zz', n:'Item de teste', done:false}); save(); await new Promise(r=>setTimeout(r, 900)); localStorage.clear(); return 'apagado'" 8
 abrir recupera-2 "const ok = DB.extras.some(x=>x.id==='zz'); DB.extras = DB.extras.filter(x=>x.id!=='zz'); save(); return ok ? 'dados voltaram do arquivo' : 'FALHOU: dados perdidos'" 8
 abrir hoje "return document.title"
-for t in receitas compras calendario ajustes r/cenoura; do abrir "${t//\//-}" "location.hash = '#/$t'; return document.title"; done
+for t in receitas compras calendario ajustes r/cenoura r/cenoura/preparo/0 receitas/ovos; do abrir "${t//\//-}" "location.hash = '#/$t'; return document.title"; done
 abrir ajustes-alarme "location.hash = '#/ajustes'; await new Promise(r=>setTimeout(r, 500)); scrollTo(0, 620); return NATIVO.alarme"
+abrir receita-rolada "location.hash = '#/r/cenoura'; await new Promise(r=>setTimeout(r, 600)); scrollTo(0, 700); return 'ok'"
 xcrun simctl ui "$SIM" appearance dark
 abrir hoje-escuro "return document.title"
 xcrun simctl ui "$SIM" appearance light
