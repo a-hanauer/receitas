@@ -10,5 +10,6 @@ confere('foto apagada', !(await PH.get('hteste1')));
 confere('sem link do site ao compartilhar', !recipeText(RECIPES[0]).includes('://'));
 confere('fonte', document.fonts.check('20px Caprasimo'));
 confere('área segura', getComputedStyle(document.documentElement).getPropertyValue('--safe-t') !== '');
+
 requestWake(); releaseWake(); haptic(1);
 return erros.length ? 'FALHOU: ' + erros.join(', ') : 'ponte certa';
