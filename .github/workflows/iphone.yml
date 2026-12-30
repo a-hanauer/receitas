@@ -9,7 +9,7 @@ permissions:
   contents: read
 concurrency:
   # Commit sem pedido de teste não derruba o teste que já está rodando.
-  group: iphone-${{ github.ref }}-${{ contains(github.event.head_commit.message, '[') && 'teste' || github.sha }}
+  group: iphone-${{ github.ref }}-${{ contains(github.event.head_commit.message, '[telas:') && 'capturas' || contains(github.event.head_commit.message, '[') && 'teste' || github.sha }}
   cancel-in-progress: true
 jobs:
   simulador:
@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        maquina: ${{ fromJSON(contains(github.event.head_commit.message, '[telas]') && '["xcode-27"]' || '["xcode-27", "macos-26"]') }}
+        maquina: ${{ fromJSON(contains(github.event.head_commit.message, '[telas]') && '["xcode-27"]' || contains(github.event.head_commit.message, '[telas:') && '["macos-26"]' || '["xcode-27", "macos-26"]') }}
     runs-on: ${{ matrix.maquina }}
     timeout-minutes: 45
     steps:
