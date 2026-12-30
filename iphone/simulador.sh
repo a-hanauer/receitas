@@ -45,6 +45,11 @@ abrir receita-escuro "location.hash = '#/r/cenoura'; return 'ok'"
 xcrun simctl ui "$SIM" appearance light
 xcrun simctl terminate "$SIM" "$ID" 2>/dev/null || true
 
+# O que o sistema responde ao pedido de alarme (sem ninguém tocando em Permitir)
+abrir alarme-pedido "return 'alarme: ' + await Promise.race([NATIVO.testar().catch(e=>'recusado, ' + (e && e.message || e)), new Promise(r=>setTimeout(()=>r('esperando a pessoa responder'), 15000))])"
+xcrun simctl spawn "$SIM" log show --last 1m --style compact --predicate 'process == "App" OR process CONTAINS[c] "alarm" OR eventMessage CONTAINS "app.receitas"' 2>/dev/null | grep -iE 'alarm' | cut -c1-300 | tail -40 || true
+xcrun simctl terminate "$SIM" "$ID" 2>/dev/null || true
+
 # Alarme de ponta a ponta
 TELA=ok
 TEST_RUNNER_CAPTURAS="$PWD/capturas" xcodebuild test-without-building -project ios/App/App.xcodeproj -scheme App \
