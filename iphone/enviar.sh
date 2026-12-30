@@ -2,7 +2,9 @@
 # Usa o Xcode com a conta já conectada nele.
 # Prepara o pacote do TestFlight no Mac. Sem argumentos: só gera no Mac, NÃO envia nada.
 #   bash enviar.sh          gera build/Receitas.xcarchive
+#   bash enviar.sh pacote   gera também build/pacote/App.ipa, para enviar pelo app Transporter
 #   bash enviar.sh enviar   gera e envia à Apple (só com o ok do André)
+# O pacote serve para testadores internos e externos e para a loja. Cada envio precisa de um "build" novo no app.json.
 set -euo pipefail
 cd "$(dirname "$0")"
 MODO=${1:-gerar}
@@ -15,14 +17,13 @@ cat > build/opcoes.plist <<P
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>method</key><string>app-store-connect</string>
-<key>destination</key><string>upload</string>
+<key>destination</key><string>$([ "$MODO" = enviar ] && echo upload || echo export)</string>
 <key>teamID</key><string>$TIME</string>
 <key>signingStyle</key><string>automatic</string>
-<key>testFlightInternalTestingOnly</key><true/>
 </dict></plist>
 P
 xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
   -archivePath build/Receitas.xcarchive -allowProvisioningUpdates DEVELOPMENT_TEAM="$TIME" archive | grep -E 'error:|warning: .*App/App|ARCHIVE'
-[ "$MODO" = enviar ] || { echo 'Pacote gerado. Nada foi enviado.'; exit; }
+[ "$MODO" != gerar ] || { echo 'Pacote gerado. Nada foi enviado.'; exit; }
 xcodebuild -exportArchive -archivePath build/Receitas.xcarchive -exportOptionsPlist build/opcoes.plist -exportPath build/pacote -allowProvisioningUpdates
-echo "Enviado ao App Store Connect"
+[ "$MODO" = enviar ] && echo "Enviado ao App Store Connect" || echo "Pacote em build/pacote/App.ipa. Nada foi enviado."
