@@ -4,13 +4,13 @@ set -euo pipefail
 APP=ios/App/build/Build/Products/Debug-iphonesimulator/App.app
 ID=$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")
 mkdir -p capturas
-SIM=$(xcrun simctl list devices available -j | python3 -c "
+SIM=${SIMULADOR:-$(xcrun simctl list devices available -j | python3 -c "
 import json, re, sys
 d = json.load(sys.stdin)['devices']
 v = lambda k: [int(x) for x in re.findall(r'\d+', k)]
 todos = [(v(k)[:2], k, x) for k in d if re.search(r'iOS-\d+-\d+$', k) for x in d[k] if 'iPhone' in x['name']]
 k, x = max(todos, key=lambda t: ('Pro Max' in t[2]['name'], t[0], v(t[2]['name'])))[1:]
-print(x['udid']); print(k, x['name'], file=sys.stderr)")
+print(x['udid']); print(k, x['name'], file=sys.stderr)")}
 xcrun simctl bootstatus "$SIM" -b >/dev/null
 xcrun simctl spawn "$SIM" defaults write -g AppleLanguages -array pt-BR
 xcrun simctl spawn "$SIM" defaults write -g AppleLocale pt_BR
