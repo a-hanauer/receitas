@@ -91,6 +91,7 @@ final class NavegacaoTests: XCTestCase {
         espera(1)
         foto("nav-folha-busca")
         XCTAssertTrue(app.staticTexts["Item de teste na lista"].exists, "O item não entrou na lista")
+        XCTAssertFalse((busca.value as? String ?? "").contains("Item de teste"), "O campo não esvaziou")
         toca(app.buttons["Tornar frequente"], "Tornar frequente")
         XCTAssertTrue(app.staticTexts["Item de teste na lista"].waitForNonExistence(timeout: 5), "O aviso não saiu")
         toca(app.navigationBars["Adicionar"].buttons["Pronto"], "Pronto")

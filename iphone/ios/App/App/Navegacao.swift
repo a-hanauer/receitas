@@ -457,6 +457,7 @@ final class Navegacao: UIViewController {
         nova.mediu = { [weak self] topo, baixo in self?.js("medidasFolha", ["topo": topo, "baixo": baixo]) }
         nova.arrastada = { [weak self] in self?.voltaDaFolha(animada: false) }
         nova.loadViewIfNeeded()
+        _ = nova.view.keyboardLayoutGuide   // passa a acompanhar o teclado desde já
         // As bordas das barras só valem com a página na mesma tela que elas.
         poeFundo(false)
         ligaBordaDoRodape(false)
@@ -519,7 +520,7 @@ final class Navegacao: UIViewController {
     private var aviso: Aviso?
 
     /// Fica na janela, por cima da página, dos controles do iOS e da folha. Texto vazio tira o aviso.
-    func avisa(_ texto: String, acao: String, embaixo: Bool) {
+    func avisa(_ texto: String, acao: String, em lugar: String) {
         if let antigo = aviso {
             aviso = nil
             UIView.animate(withDuration: 0.2, animations: { antigo.alpha = 0 }, completion: { _ in antigo.removeFromSuperview() })
@@ -529,11 +530,12 @@ final class Navegacao: UIViewController {
         aviso = novo
         janela.addSubview(novo)
         var y = view.convert(topo.frame, to: janela).maxY + 8
-        if let barra = folha?.navigationController?.navigationBar, barra.window != nil { y = barra.convert(barra.bounds, to: janela).maxY + 8 }
         let espaco = janela.bounds.width - 40
         var t = novo.systemLayoutSizeFitting(CGSize(width: espaco, height: 0), withHorizontalFittingPriority: .fittingSizeLevel, verticalFittingPriority: .fittingSizeLevel)
         if t.width > espaco { t = novo.systemLayoutSizeFitting(CGSize(width: espaco, height: 0), withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel) }
-        if embaixo { y = janela.bounds.height - janela.safeAreaInsets.bottom - 100 - t.height }
+        if lugar == "preparo" { y = janela.bounds.height - janela.safeAreaInsets.bottom - 100 - t.height }
+        // Na folha, embaixo e acima do teclado: em cima ele taparia a busca de quem adiciona vários itens.
+        if lugar == "folha", let f = folha?.view { y = f.convert(f.keyboardLayoutGuide.layoutFrame, to: janela).minY - 12 - t.height }
         novo.frame = CGRect(x: (janela.bounds.width - t.width) / 2, y: y, width: t.width, height: t.height)
         novo.alpha = 0
         UIView.animate(withDuration: 0.2) { novo.alpha = 1 }

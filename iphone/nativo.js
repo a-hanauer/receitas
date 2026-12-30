@@ -123,7 +123,7 @@
   function aviso(){
     const t = $1('.toast'); if(t===avisado) return;
     avisado = t; const b = t && t.querySelector('button');
-    chama('aviso', t ? {texto:t.querySelector('span').textContent, acao:b ? b.textContent : '', embaixo:!F && !!$1('#cook:not([hidden])')} : {}).catch(()=>{});
+    chama('aviso', t ? {texto:t.querySelector('span').textContent, acao:b ? b.textContent : '', lugar:F && F.visivel ? 'folha' : $1('#cook:not([hidden])') ? 'preparo' : ''} : {}).catch(()=>{});
   }
   let quadro = 0;
   function atualiza(){

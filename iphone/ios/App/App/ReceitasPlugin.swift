@@ -40,8 +40,8 @@ class ReceitasPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func aviso(_ call: CAPPluginCall) {
-        let texto = call.getString("texto") ?? "", acao = call.getString("acao") ?? "", embaixo = call.getBool("embaixo") ?? false
-        navegacao(call) { $0.avisa(texto, acao: acao, embaixo: embaixo); call.resolve() }
+        let texto = call.getString("texto") ?? "", acao = call.getString("acao") ?? "", lugar = call.getString("lugar") ?? ""
+        navegacao(call) { $0.avisa(texto, acao: acao, em: lugar); call.resolve() }
     }
 
     @objc func focar(_ call: CAPPluginCall) { navegacao(call) { $0.controles.foca(call.getString("id") ?? ""); call.resolve() } }

@@ -255,6 +255,7 @@ final class Controles: NSObject, UITextFieldDelegate {
     var mudou: ((String, Any) -> Void)?
     var enviou: ((String) -> Void)?
     private var vistas: [String: UIView] = [:]
+    private var enviado: String?
 
     func foca(_ id: String) { vistas[id]?.becomeFirstResponder() }
 
@@ -291,7 +292,12 @@ final class Controles: NSObject, UITextFieldDelegate {
             f.delegate = self
             f.accessibilityIdentifier = id
             f.autocorrectionType = .no
-            f.addAction(UIAction { [weak self, weak f] _ in if let f { self?.mudou?(id, f.text ?? "") } }, for: .editingChanged)
+            f.addAction(UIAction { [weak self, weak f] _ in
+                guard let self, let f else { return }
+                if let e = self.enviado, e == f.text { return }
+                self.enviado = nil
+                self.mudou?(id, f.text ?? "")
+            }, for: .editingChanged)
             return f
         }
     }
@@ -315,7 +321,7 @@ final class Controles: NSObject, UITextFieldDelegate {
             if f.placeholder != c.dica { f.placeholder = c.dica }
             f.returnKeyType = c.pronto ? .done : .search
             // Só troca o texto quando a mudança veio da página, para não atropelar quem digita.
-            if !c.digitado, f.text != c.texto { f.text = c.texto }
+            if !c.digitado { if f.text != c.texto { f.text = c.texto }; enviado = nil }
             poe(f, c.quadro)
         }
     }
@@ -325,7 +331,13 @@ final class Controles: NSObject, UITextFieldDelegate {
     }
 
     func textFieldShouldReturn(_ f: UITextField) -> Bool {
-        if f.returnKeyType == .done, let id = f.accessibilityIdentifier { enviou?(id) } else { f.resignFirstResponder() }
-        return true
+        guard f.returnKeyType == .done, let id = f.accessibilityIdentifier else { f.resignFirstResponder(); return true }
+        // Aceita a palavra que o teclado ainda sugere e só então envia. Um aviso atrasado do mesmo texto não conta:
+        // ele poria de volta no campo o item que acabou de entrar.
+        f.unmarkText()
+        mudou?(id, f.text ?? "")
+        enviado = f.text
+        enviou?(id)
+        return false
     }
 }
