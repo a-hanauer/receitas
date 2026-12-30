@@ -174,7 +174,7 @@
     await folhaLivre();
     if(!wrap.isConnected) return;
     const f = F = {wrap, h:hash(), y:scrollY, visivel:false}; f.fim = new Promise(ok=>{ f.ok = ok });
-    await chama('folhaPrepara').catch(()=>{});
+    await pinta(); await chama('folhaPrepara').catch(()=>{});
     if(!f.wrap || !f.wrap.isConnected){ f.saindo = true; await chama('folhaCancela').catch(()=>{}); F = null; f.ok(); return }
     f.wrap.classList.remove('espera'); raizHtml.classList.add('folha'); scrollTo(0, 0);
     f.pronta = f.visivel = true; controles();
