@@ -13,7 +13,7 @@ concurrency:
 jobs:
   simulador:
     # Só roda quando a mensagem do commit pede, para não encher o e-mail de avisos.
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[simulador]')
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[simulador]') || contains(github.event.head_commit.message, '[loja]')
     strategy:
       fail-fast: false
       matrix:
@@ -40,13 +40,16 @@ jobs:
             | tee build.log | grep -E 'error:|warning: .*App/App|BUILD' || { tail -60 build.log; exit 1; }
       - name: Abrir no simulador
         working-directory: iphone
+        env:
+          LOJA: ${{ contains(github.event.head_commit.message, '[loja]') && '1' || '' }}
         run: bash simulador.sh
       - name: Miniaturas no registro
         if: always()
         working-directory: iphone/capturas
         run: |
           for f in *.png; do
-            sips -Z 900 -s format jpeg -s formatOptions 60 "$f" --out "/tmp/${f%.png}.jpg" >/dev/null
+            T="-Z 900 -s formatOptions 60"; [[ $f == loja-* ]] && T="-s formatOptions 92"
+            sips $T -s format jpeg "$f" --out "/tmp/${f%.png}.jpg" >/dev/null
             echo "IMG ${f%.png} $(base64 -i "/tmp/${f%.png}.jpg" | tr -d '\n')"
           done
       - uses: actions/upload-artifact@v5

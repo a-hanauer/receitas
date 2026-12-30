@@ -15,7 +15,7 @@ xcrun simctl bootstatus "$SIM" -b >/dev/null
 xcrun simctl spawn "$SIM" defaults write -g AppleLanguages -array pt-BR
 xcrun simctl spawn "$SIM" defaults write -g AppleLocale pt_BR
 xcrun simctl shutdown "$SIM"; xcrun simctl bootstatus "$SIM" -b >/dev/null
-xcrun simctl status_bar "$SIM" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 || true
+xcrun simctl status_bar "$SIM" override --time 9:41 --batteryState discharging --batteryLevel 100 --wifiBars 3 --cellularMode active --cellularBars 4 || true
 xcrun simctl install "$SIM" "$APP"
 
 # nome da captura, JavaScript a rodar no app
@@ -26,6 +26,17 @@ abrir(){
   xcrun simctl io "$SIM" screenshot "capturas/$1.png" 2>/dev/null
   grep -a 'TESTE' "capturas/$1.log" || echo "$1: sem resultado"
 }
+
+# Capturas da página da loja, em tamanho real: só estas, com dados de exemplo.
+if [ -n "${LOJA:-}" ]; then
+  D="$(cat testes/loja.js)"; P="await new Promise(r=>setTimeout(r, 1200));"
+  vai(){ abrir "loja-$1" "$D location.hash = '#/$2'; route(); $P ${3:-} return document.title"; }
+  vai 1-hoje ''; vai 2-receitas receitas; vai 3-receita r/moqueca; vai 5-compras compras; vai 6-calendario calendario; vai 7-secao receitas/massas
+  vai 4-preparo r/cenoura "const c = REC('cenoura'); openCook(c, 0); const i = COOK.steps.findIndex(s=>s.bake && s.timer); const s = COOK.steps[i]; DB.timers['cenoura:' + i] = {end:Date.now() + 1454e3, start:Date.now(), total:s.timer, label:s.t, cake:'cenoura', idx:i, bake:true}; openCook(c, i); await new Promise(r=>setTimeout(r, 800));"
+  xcrun simctl shutdown "$SIM"
+  ! grep -aq 'TESTE erro' capturas/*.log
+  exit
+fi
 
 abrir ponte "$(cat testes/ponte.js)"
 # Apaga a cópia de trabalho, como o iPhone faz quando falta espaço: os dados têm de voltar do arquivo.
