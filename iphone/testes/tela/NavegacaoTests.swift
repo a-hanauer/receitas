@@ -21,10 +21,11 @@ final class NavegacaoTests: XCTestCase {
 
     override func setUp() {
         continueAfterFailure = false
-        app.launchEnvironment["TESTE_JS"] = "location.hash = '#/'; return 'aberto'"
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["Receitas"].waitForExistence(timeout: 60), "O menu de baixo não apareceu")
-        espera(6)
+        // O menu só aceita toques depois que a página abre.
+        XCTAssertTrue(app.navigationBars.buttons["Ajustes"].waitForExistence(timeout: 60), "A página não abriu")
+        espera(2)
     }
 
     override func tearDown() { if (testRun?.failureCount ?? 0) > 0 { foto("falha-" + name.filter { $0.isLetter || $0.isNumber }) } }
