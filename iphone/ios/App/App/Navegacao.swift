@@ -163,12 +163,19 @@ final class Navegacao: UIViewController {
             rodape.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 20),
             rodape.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20)
         ])
-        if #available(iOS 26.0, *) {
-            let borda = UIScrollEdgeElementContainerInteraction()
-            borda.scrollView = web.webView?.scrollView
-            borda.edge = .bottom
-            rodape.addInteraction(borda)
-        }
+        ligaBordaDoRodape(true)
+    }
+
+    private var bordaDoRodape: UIInteraction?
+    private func ligaBordaDoRodape(_ sim: Bool) {
+        guard #available(iOS 26.0, *) else { return }
+        if let antiga = bordaDoRodape { rodape.removeInteraction(antiga); bordaDoRodape = nil }
+        guard sim else { return }
+        let borda = UIScrollEdgeElementContainerInteraction()
+        borda.scrollView = web.webView?.scrollView
+        borda.edge = .bottom
+        rodape.addInteraction(borda)
+        bordaDoRodape = borda
     }
 
     // MARK: Barra do topo
@@ -450,6 +457,9 @@ final class Navegacao: UIViewController {
         nova.mediu = { [weak self] topo, baixo in self?.js("medidasFolha", ["topo": topo, "baixo": baixo]) }
         nova.arrastada = { [weak self] in self?.voltaDaFolha(animada: false) }
         nova.loadViewIfNeeded()
+        // As bordas das barras só valem com a página na mesma tela que elas.
+        poeFundo(false)
+        ligaBordaDoRodape(false)
         muda(web, para: nova, em: nova.view)
         if let rolagem = web.webView?.scrollView {
             nova.setContentScrollView(rolagem, for: .top)
@@ -474,6 +484,7 @@ final class Navegacao: UIViewController {
         muda(web, para: self, em: view)
         view.insertSubview(ancora, belowSubview: web.view)
         poeFundo(tela.fundo)
+        ligaBordaDoRodape(true)
         web.webView?.callAsyncJavaScript("await NATIVO.folhaSaiu()", in: nil, in: .page) { [weak self] _ in
             guard let self else { return }
             let foto = self.fotoDaFolha
