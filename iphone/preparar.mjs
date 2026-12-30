@@ -17,15 +17,17 @@ function troca(texto, de, para, oque){
 rmSync(www, {recursive:true, force:true});
 mkdirSync(www);
 for(const f of ['style.css', 'js', 'fontes']) cpSync(join(web, f), join(www, f), {recursive:true});
-cpSync(join(aqui, 'nativo.js'), join(www, 'nativo.js'));
+for(const f of ['nativo.js', 'nativo.css']) cpSync(join(aqui, f), join(www, f));
+rmSync(join(www, 'js/tabbar.js'));  // no iPhone o menu de baixo é o do sistema
 
 let html = readFileSync(join(web, 'index.html'), 'utf8');
+html = troca(html, /<\/head>/, () => '<link rel="stylesheet" href="nativo.css">\n</head>', 'o fim do cabeçalho');
 const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>\n?/g)];
 if(!scripts.length) throw new Error('Não achei os scripts no index.html');
 scripts.forEach(m=>{ html = html.replace(m[0], '') });
 html = html.replace(/^<link rel="(manifest|apple-touch-icon)".*\n/gm, '').replace(/^<meta name="(apple-|mobile-)?(mobile-)?web-app.*\n/gm, '');
 html = troca(html, /<title>[^<]*<\/title>/, () => `<title>${xml(app.nome)}</title>`, 'o título');
-html = troca(html, /<\/body>/, () => `<script src="nativo.js" data-scripts="${scripts.map(m=>m[1]).join(' ')}"></script>\n</body>`, 'o fim da página');
+html = troca(html, /<\/body>/, () => `<script src="nativo.js" data-scripts="${scripts.map(m=>m[1]).filter(s=>s!=='js/tabbar.js').join(' ')}"></script>\n</body>`, 'o fim da página');
 writeFileSync(join(www, 'index.html'), html);
 
 writeFileSync(join(aqui, 'capacitor.config.json'), JSON.stringify({

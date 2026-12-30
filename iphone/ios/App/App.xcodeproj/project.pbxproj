@@ -18,6 +18,7 @@
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
 		AA01B0000000000000000000 /* ReceitasPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA01F0000000000000000000 /* ReceitasPlugin.swift */; };
 		AA02B0000000000000000000 /* TelaPrincipal.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA02F0000000000000000000 /* TelaPrincipal.swift */; };
+		AA04B0000000000000000000 /* Navegacao.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA04F0000000000000000000 /* Navegacao.swift */; };
 		AA03B0000000000000000000 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AA03F0000000000000000000 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
@@ -35,6 +36,7 @@
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 		AA01F0000000000000000000 /* ReceitasPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceitasPlugin.swift; sourceTree = "<group>"; };
 		AA02F0000000000000000000 /* TelaPrincipal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TelaPrincipal.swift; sourceTree = "<group>"; };
+		AA04F0000000000000000000 /* Navegacao.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navegacao.swift; sourceTree = "<group>"; };
 		AA03F0000000000000000000 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -73,6 +75,7 @@
 				9582B6822FE993A50072D4E8 /* SceneDelegate.swift */,
 				AA03F0000000000000000000 /* PrivacyInfo.xcprivacy */,
 				AA02F0000000000000000000 /* TelaPrincipal.swift */,
+				AA04F0000000000000000000 /* Navegacao.swift */,
 				AA01F0000000000000000000 /* ReceitasPlugin.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
@@ -169,6 +172,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA02B0000000000000000000 /* TelaPrincipal.swift in Sources */,
+				AA04B0000000000000000000 /* Navegacao.swift in Sources */,
 				AA01B0000000000000000000 /* ReceitasPlugin.swift in Sources */,
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,

@@ -600,7 +600,7 @@ function updateCookbar(){
   el.hidden = false; document.body.classList.add('cookbar-on');
   const tb = $('#tabbar'), cta = document.querySelector('.cta-bar');
   const tbh = tb.hidden ? 0 : tb.offsetHeight;
-  el.style.bottom = (cta ? tbh + cta.offsetHeight - 6 : tbh + 8) + 'px';
+  el.style.bottom = NAT ? (cta ? cta.offsetHeight + 8 + 'px' : `calc(var(--nav-b,83px) + 8px)`) : (cta ? tbh + cta.offsetHeight - 6 : tbh + 8) + 'px';
   if(run) tick();
 }
 function render(){
@@ -935,6 +935,7 @@ function sortRecipes(list){
 }
 const sortBtn = () => `<button class="sort-btn" data-sort>${ICON.sort}${SORTS.find(x=>x[0]===RQ.sort)[1]}</button>`;
 function openSortSheet(){
+  if(NAT){ NAT.escolher({titulo:'Ordenar por', menu:true, opcoes:SORTS.map(([k,l,d])=>({rotulo:l, detalhe:d, marcado:RQ.sort===k}))}).then(i=>{ if(i < 0) return; RQ.sort = DB.prefs.sort = SORTS[i][0]; save(); refresh() }); return }
   openSheet(`<div class="sh-head"><h2>Ordenar por</h2><button class="sh-done" data-close>Fechar</button></div>
     <div class="sh-body"><div class="opts">${SORTS.map(([k,l,d])=>`<button class="opt" data-so="${k}" aria-pressed="${RQ.sort===k}"><span class="ot"><b>${l}</b><small>${d}</small></span><span class="radio"></span></button>`).join('')}</div></div>`, el=>{
     el.addEventListener('click', e=>{ const b = e.target.closest('[data-so]'); if(!b) return; RQ.sort = b.dataset.so; DB.prefs.sort = RQ.sort; save(); closeSheet(true); refresh() });
@@ -949,6 +950,7 @@ function recRow(c, sub){
 }
 function askFav(c){
   if(!isFav(c.id)){ toggleFav(c); refresh(); return }
+  if(NAT){ NAT.escolher({titulo:'Tirar das favoritas?', mensagem:c.name + ' sai da lista de favoritas. A receita continua no app.', opcoes:[{rotulo:'Tirar das favoritas', perigo:true}]}).then(i=>{ if(i===0){ toggleFav(c); refresh() } }); return }
   openSheet(`<div class="sh-head"><h2>Tirar das favoritas?</h2><button class="sh-done" data-close>Cancelar</button></div>
     <div class="sh-body"><p class="cap" style="margin-top:0">${esc(c.name)} sai da lista de favoritas. A receita continua no app.</p>
       <button class="btn primary block danger-bg" data-unfav>Tirar das favoritas</button></div>`, el=>{
@@ -1265,6 +1267,11 @@ function openMoldSheet(){
 }
 function openTopSheet(c){
   const st = S(c), sugg = c.tops, rest = TOPS.map(t=>t.id).filter(id=>!sugg.includes(id));
+  if(NAT){
+    const ids = [...sugg, ...rest];
+    NAT.escolher({titulo:'Cobertura', menu:true, opcoes:ids.map((id, i)=>({rotulo:TOP(id).name, detalhe:TOP(id).desc, marcado:id===st.top, secao:i < sugg.length ? 'Combinam com este bolo' : 'Outras'}))}).then(i=>{ if(i >= 0){ st.top = ids[i]; save(); refresh() } });
+    return;
+  }
   const row = id => { const t = TOP(id); return `<button class="opt" data-top="${id}" aria-pressed="${id===st.top}"><span class="ot"><b>${t.name}</b><small>${t.desc}</small></span><span class="radio"></span></button>` };
   openSheet(`<div class="sh-head"><h2>Cobertura</h2><button class="sh-done" data-close>Pronto</button></div>
     <div class="sh-body"><p class="sh-sub">Combinam com este bolo</p><div class="opts">${sugg.map(row).join('')}</div>
@@ -1698,21 +1705,26 @@ async function lerArquivo(f){
 }
 function confirmaArquivo(o){
   const n = Object.keys(o.fotos || {}).length, h = o.db.history.length;
+  const texto = `O arquivo tem ${h===1 ? '1 registro' : h + ' registros'} no histórico e ${n===1 ? '1 foto' : n + ' fotos'}. Ele substitui todos os dados deste aparelho.`;
+  const restaura = async () => {
+    let falhas = 0;
+    for(const [id, d] of Object.entries(o.fotos || {})){
+      try{ if(!/^data:image\//.test(d)) throw new Error('foto'); await PH.put(id, await (await fetch(d)).blob()) }catch(err){ falhas++ }
+    }
+    DB = o.db; DB.timers = {}; normalize(); invalidate(); save(); RQ.sort = SORTS_OK(DB.prefs.sort) || 'pad'; ARQUIVO = null; EXPORTED = '';
+    closeSheet(true); route();
+    toast(falhas ? `Dados restaurados. ${falhas===1 ? '1 foto não abriu' : falhas + ' fotos não abriram'}.` : 'Dados e fotos restaurados');
+  };
+  if(NAT){ NAT.escolher({titulo:'Restaurar backup?', mensagem:texto, centro:true, opcoes:[{rotulo:'Substituir', perigo:true}]}).then(i=>i===0 ? restaura() : refresh()); return }
   openSheet(`<div class="sh-head"><h2>Restaurar backup?</h2></div>
-    <div class="sh-body"><p>O arquivo tem ${h===1 ? '1 registro' : h + ' registros'} no histórico e ${n===1 ? '1 foto' : n + ' fotos'}. Ele substitui todos os dados deste aparelho.</p>
+    <div class="sh-body"><p>${texto}</p>
       <button class="btn danger block" data-arq="ok">Substituir</button>
       <button class="btn ghost block" data-arq="no">Cancelar</button></div>`, el=>{
-    el.addEventListener('click', async e=>{
+    el.addEventListener('click', e=>{
       const b = e.target.closest('[data-arq]'); if(!b) return;
       if(b.dataset.arq==='no'){ closeSheet(true); refresh(); return }
       el.querySelectorAll('button').forEach(x=>{ x.disabled = true });
-      let falhas = 0;
-      for(const [id, d] of Object.entries(o.fotos || {})){
-        try{ if(!/^data:image\//.test(d)) throw new Error('foto'); await PH.put(id, await (await fetch(d)).blob()) }catch(err){ falhas++ }
-      }
-      DB = o.db; DB.timers = {}; normalize(); invalidate(); save(); RQ.sort = SORTS_OK(DB.prefs.sort) || 'pad'; ARQUIVO = null; EXPORTED = '';
-      closeSheet(true); route();
-      toast(falhas ? `Dados restaurados. ${falhas===1 ? '1 foto não abriu' : falhas + ' fotos não abriram'}.` : 'Dados e fotos restaurados');
+      restaura();
     });
   }, {label:'Restaurar backup'});
 }
@@ -2186,6 +2198,12 @@ function finishCook(entry){
   }, 50);
 }
 function suggestSheet(sg){
+  const aplica = sim => { if(sim){ applyOvenTime(DB.prefs.oven.time + sg); toast('Tempo de forno ajustado') } else { DB.prefs.oven.changedAt = Date.now(); save() } };
+  if(NAT){
+    NAT.escolher({titulo:'Ajustar o forno?', centro:true, cancelar:'Agora não', opcoes:[{rotulo:`Ajustar ${sg > 0 ? '+' : '−'}${Math.abs(sg)} min`}],
+      mensagem:`Nas duas últimas vezes, o forno levou ${Math.abs(sg)} min ${sg > 0 ? 'a mais' : 'a menos'} que o previsto. Dá para mudar depois em Ajustes.`}).then(i=>{ aplica(i===0); refresh() });
+    return;
+  }
   openSheet(`<div class="sh-head"><h2>Ajustar o forno?</h2></div>
     <div class="sh-body"><p>Nas duas últimas vezes, o forno levou ${Math.abs(sg)} min ${sg > 0 ? 'a mais' : 'a menos'} que o previsto. Quer ${sg > 0 ? 'somar' : 'tirar'} ${Math.abs(sg)} min em todos os tempos de forno?</p>
       <p class="cap">Dá para mudar depois em Ajustes.</p>
@@ -2193,8 +2211,7 @@ function suggestSheet(sg){
       <button class="btn ghost block" data-sg="no">Agora não</button></div>`, el=>{
     el.addEventListener('click', e=>{
       const b = e.target.closest('[data-sg]'); if(!b) return;
-      if(b.dataset.sg==='ok'){ applyOvenTime(DB.prefs.oven.time + sg); toast('Tempo de forno ajustado') }
-      else { DB.prefs.oven.changedAt = Date.now(); save() }
+      aplica(b.dataset.sg==='ok');
       closeSheet(true); refresh();
     });
   }, {label:'Ajustar o forno'});

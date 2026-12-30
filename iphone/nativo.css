@@ -1,0 +1,9 @@
+/* Só no app de iPhone: as barras são do iOS, então os botões delas na página ficam invisíveis, mas
+   continuam no lugar (o nativo.js clica neles quando a barra é tocada). */
+#tabbar{visibility:hidden;pointer-events:none}
+#app .back,.hj-gear,.ch-acts,.top .btn,.top-b,.cook-top>*{visibility:hidden}
+.top h1,.hj-tag{max-width:calc(100% - 120px)}
+.toast{top:calc(var(--nav-t,100px) + 8px)}
+body.tabs-on .toast{top:calc(var(--nav-t,100px) + 8px)}
+body.tabs-on .wrap,.hj-main{padding-bottom:calc(var(--nav-b,83px) + 24px)}
+body.cookbar-on .wrap,body.cookbar-on .hj-main{padding-bottom:calc(var(--nav-b,83px) + 96px)}

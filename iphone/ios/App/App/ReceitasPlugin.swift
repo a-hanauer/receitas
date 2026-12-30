@@ -12,8 +12,31 @@ class ReceitasPlugin: CAPPlugin, CAPBridgedPlugin {
     let jsName = "Receitas"
     let pluginMethods: [CAPPluginMethod] = [
         "lerEstado", "salvarEstado", "salvarFoto", "lerFoto", "apagarFoto", "apagarFotos",
-        "marcarAlarme", "cancelarAlarme", "abrirAjustes", "manterTela", "vibrar", "compartilhar"
+        "marcarAlarme", "cancelarAlarme", "abrirAjustes", "manterTela", "vibrar", "compartilhar",
+        "barras", "antesDeEntrar", "entrar", "escolher"
     ].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
+
+    // MARK: Navegação
+
+    private func navegacao(_ call: CAPPluginCall, _ faz: @escaping (Navegacao) -> Void) {
+        DispatchQueue.main.async {
+            guard let tela = self.bridge?.viewController?.parent as? Navegacao else { return call.reject("Sem barras") }
+            faz(tela)
+        }
+    }
+
+    @objc func barras(_ call: CAPPluginCall) {
+        let tela = Tela(call.jsObjectRepresentation as [String: Any])
+        navegacao(call) { $0.mostra(tela); call.resolve() }
+    }
+
+    @objc func antesDeEntrar(_ call: CAPPluginCall) { navegacao(call) { $0.antesDeEntrar(); call.resolve() } }
+    @objc func entrar(_ call: CAPPluginCall) { navegacao(call) { $0.entra(); call.resolve() } }
+
+    @objc func escolher(_ call: CAPPluginCall) {
+        let pedido = Escolha(call.jsObjectRepresentation as [String: Any])
+        navegacao(call) { $0.escolher(pedido) { call.resolve(["opcao": $0]) } }
+    }
 
     private let fila = DispatchQueue(label: "receitas.arquivos")
 

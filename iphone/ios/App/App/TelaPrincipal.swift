@@ -20,12 +20,17 @@ class TelaPrincipal: CAPBridgeViewController {
     private func rodarTeste() {
         guard let js = ProcessInfo.processInfo.environment["TESTE_JS"] else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
-            self?.webView?.callAsyncJavaScript(js, in: nil, in: .page) { resultado in
-                switch resultado {
-                case .success(let valor): NSLog("TESTE ok: %@", String(describing: valor))
-                case .failure(let erro): NSLog("TESTE erro: %@", String(describing: erro))
-                }
+            let inicio = "window.__fim = null; (async()=>{ \(js) })().then(v=>{ window.__fim = 'ok: ' + v }, e=>{ window.__fim = 'erro: ' + e }); 0"
+            self?.webView?.evaluateJavaScript(inicio) { _, erro in
+                if let erro { NSLog("TESTE erro: %@", String(describing: erro)) } else { self?.esperaTeste() }
             }
+        }
+    }
+
+    private func esperaTeste() {
+        webView?.evaluateJavaScript("window.__fim") { [weak self] valor, _ in
+            if let texto = valor as? String { NSLog("TESTE %@", texto); return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self?.esperaTeste() }
         }
     }
     #endif

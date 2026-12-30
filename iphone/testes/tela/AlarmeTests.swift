@@ -6,6 +6,8 @@ final class AlarmeTests: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
 
+    override func tearDown() { if testRun?.hasSucceeded == false { foto("falha-" + name.filter { $0.isLetter || $0.isNumber }) } }
+
     private func foto(_ nome: String) {
         let pasta = ProcessInfo.processInfo.environment["CAPTURAS"] ?? NSTemporaryDirectory()
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: pasta).appendingPathComponent(nome + ".png"))
