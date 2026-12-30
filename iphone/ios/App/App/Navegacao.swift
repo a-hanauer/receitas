@@ -132,13 +132,13 @@ final class Navegacao: UIViewController {
         poeFundo(false)
     }
 
-    /// Transparente sobre a ilustração; com o efeito de borda do sistema quando o conteúdo passa por baixo.
+    /// Sem faixa no topo: a página passa por baixo da Dynamic Island. Ao rolar, só o desfoque suave do sistema.
     private func poeFundo(_ sim: Bool) {
         let a = UINavigationBarAppearance()
         a.configureWithTransparentBackground()
         if #available(iOS 26.0, *) {
             web.webView?.scrollView.topEdgeEffect.isHidden = !sim
-            web.webView?.scrollView.topEdgeEffect.style = .hard
+            web.webView?.scrollView.topEdgeEffect.style = .soft
             if sim, bordaDoTopo == nil {
                 let borda = UIScrollEdgeElementContainerInteraction()
                 borda.scrollView = web.webView?.scrollView
