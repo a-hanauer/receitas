@@ -10,6 +10,10 @@ final class Navegacao: UIViewController {
     let rodape = Rodape()
     private let abas = UITabBarController()
     private let topo = UINavigationBar()
+    private let veu = Veu()
+    private let grande = UILabel()
+    private var pequeno: UILabel?
+    private var olhaRolagem: NSKeyValueObservation?
     private let ancora = BotaoDeMenu(type: .custom)
     private let nomes = ["hoje", "calendario", "receitas", "compras"]
     private var tela = Tela()
@@ -20,7 +24,6 @@ final class Navegacao: UIViewController {
     private var foto: UIView?
     private var numeroDaFoto = 0
     private var arrastando = false
-    private var bordaDoTopo: UIInteraction?
 
     override var childForStatusBarStyle: UIViewController? { web.parent === self ? web : nil }
     override var childForStatusBarHidden: UIViewController? { web.parent === self ? web : nil }
@@ -57,6 +60,8 @@ final class Navegacao: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         medidas()
+        veu.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: topo.frame.maxY + 10)
+        rolou()
     }
 
     private func poe(_ filho: UIViewController) {
@@ -76,7 +81,7 @@ final class Navegacao: UIViewController {
            barra.point(inside: barra.convert(ponto, from: view), with: evento),
            let v = abas.view.hitTest(abas.view.convert(ponto, from: view), with: evento), v !== barra, v.isDescendant(of: barra) || v is UIControl { return v }
         if !topo.isHidden, topo.alpha > 0.5, let v = topo.hitTest(topo.convert(ponto, from: view), with: evento) {
-            if tela.fundo { return v }
+            if veu.forca > 0.5 { return v }
             var pai: UIView? = v
             while let p = pai, p !== topo { if p is UIControl { return v }; pai = p.superview }
         }
@@ -184,6 +189,16 @@ final class Navegacao: UIViewController {
         topo.translatesAutoresizingMaskIntoConstraints = false
         topo.delegate = self
         topo.isHidden = true
+        if let arquivo = Bundle.main.url(forResource: "caprasimo", withExtension: "ttf", subdirectory: "public/fontes") {
+            CTFontManagerRegisterFontsForURL(arquivo as CFURL, .process, nil)
+        }
+        veu.isUserInteractionEnabled = false
+        grande.textColor = UIColor(named: "Vermelho")
+        grande.layer.anchorPoint = CGPoint(x: 0, y: 0.5)
+        grande.accessibilityTraits = .header
+        grande.alpha = 0
+        view.addSubview(veu)
+        view.addSubview(grande)
         view.addSubview(topo)
         NSLayoutConstraint.activate([
             topo.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
@@ -191,32 +206,84 @@ final class Navegacao: UIViewController {
             topo.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])
         if #unavailable(iOS 26.0) { topo.tintColor = UIColor(named: "Vermelho") }
-        poeFundo(false)
-    }
-
-    /// Sem faixa no topo: a página passa por baixo da Dynamic Island. Ao rolar, só o desfoque suave do sistema.
-    private func poeFundo(_ sim: Bool) {
         let a = UINavigationBarAppearance()
         a.configureWithTransparentBackground()
-        if #available(iOS 26.0, *) {
-            web.webView?.scrollView.topEdgeEffect.isHidden = !sim
-            web.webView?.scrollView.topEdgeEffect.style = .soft
-            if sim, bordaDoTopo == nil {
-                let borda = UIScrollEdgeElementContainerInteraction()
-                borda.scrollView = web.webView?.scrollView
-                borda.edge = .top
-                topo.addInteraction(borda)
-                bordaDoTopo = borda
-            } else if !sim, let borda = bordaDoTopo {
-                topo.removeInteraction(borda)
-                bordaDoTopo = nil
-            }
-        } else if sim {
-            a.configureWithDefaultBackground()
-        }
         topo.standardAppearance = a
         topo.scrollEdgeAppearance = a
         topo.compactAppearance = a
+        semBorda()
+        olhaRolagem = web.webView?.scrollView.observe(\.contentOffset) { [weak self] _, _ in self?.rolou() }
+    }
+
+    /// Na tela principal quem desfoca o topo é o Veu, que acompanha a rolagem; o efeito do sistema entrava de uma vez.
+    private func semBorda() {
+        if #available(iOS 26.0, *) { web.webView?.scrollView.topEdgeEffect.isHidden = true }
+    }
+
+    static func fonte(_ tamanho: CGFloat) -> UIFont { UIFont(name: "Caprasimo-Regular", size: tamanho) ?? .systemFont(ofSize: tamanho, weight: .bold) }
+
+    /// O topo segue o dedo: desfoque, título que encolhe (abas) e título pequeno (outras telas) saem só da rolagem.
+    private func rolou() {
+        guard !segura, web.parent === self, !tela.coberta else { return }
+        let y = web.webView?.scrollView.contentOffset.y ?? 0
+        let parte = { (de: CGFloat, ate: CGFloat) -> CGFloat in max(0, min(1, (y - de) / max(1, ate - de))) }
+        guard let c = tela.cabeca else { veu.forca = 0; return }
+        veu.forca = c.modo == .sempre ? 0 : parte(c.veu.0, c.veu.1)
+        switch c.modo {
+        case .fixo:
+            let escala = 1 - 0.42 * parte(0, 56) + min(0.08, max(0, -y) / 900)
+            grande.layer.position = CGPoint(x: 20, y: c.meio + max(0, -y))
+            grande.transform = CGAffineTransform(scaleX: escala, y: escala)
+        case .entra:
+            let inicio = c.fim - topo.frame.maxY + 8
+            let p = parte(inicio, inicio + 22)
+            pequeno?.alpha = p
+            pequeno?.transform = CGAffineTransform(translationX: 0, y: 6 * (1 - p))
+        case .sempre: break
+        }
+    }
+
+    /// Troca o que está escrito no topo quando muda a tela.
+    private func poeCabeca(_ item: UINavigationItem, _ antes: Cabeca?, _ nova: Cabeca?, novaTela: Bool) {
+        if novaTela || antes?.texto != nova?.texto || antes?.modo != nova?.modo {
+            pequeno = nil
+            item.titleView = nil
+            item.title = nova?.modo == .sempre ? nova?.texto : nil
+            if let c = nova, c.modo == .entra {
+                let r = UILabel()
+                r.text = c.texto
+                r.font = Self.fonte(19)
+                r.textColor = UIColor(named: "Vermelho")
+                r.textAlignment = .center
+                r.adjustsFontSizeToFitWidth = true
+                r.minimumScaleFactor = 0.75
+                r.alpha = 0
+                r.accessibilityElementsHidden = true
+                item.titleView = r
+                pequeno = r
+            }
+        }
+        let fixo = nova?.modo == .fixo
+        if let c = nova, fixo, grande.text != c.texto || grande.font.pointSize != c.tamanho {
+            grande.transform = .identity
+            grande.text = c.texto
+            grande.font = Self.fonte(c.tamanho)
+            grande.bounds.size = grande.sizeThatFits(CGSize(width: view.bounds.width, height: 100))
+        }
+        rolou()
+        let alfa: CGFloat = fixo && !tela.coberta ? 1 : 0
+        if grande.alpha != alfa { UIView.animate(withDuration: fixo ? 0.25 : 0.12) { self.grande.alpha = alfa } }
+    }
+
+    // MARK: Tema
+
+    static var temaSalvo: UIUserInterfaceStyle { estilo(UserDefaults.standard.string(forKey: "tema") ?? "") }
+    private static func estilo(_ modo: String) -> UIUserInterfaceStyle { modo == "claro" ? .light : modo == "escuro" ? .dark : .unspecified }
+
+    func muda(tema modo: String) {
+        UserDefaults.standard.set(modo, forKey: "tema")
+        guard let janela = view.window, janela.overrideUserInterfaceStyle != Self.estilo(modo) else { return }
+        UIView.transition(with: janela, duration: 0.3, options: .transitionCrossDissolve) { janela.overrideUserInterfaceStyle = Self.estilo(modo) }
     }
 
     private func botao(_ b: Botao) -> UIBarButtonItem {
@@ -247,7 +314,8 @@ final class Navegacao: UIViewController {
         abas.viewControllers?.last?.tabBarItem.badgeValue = nova.compras > 0 ? String(nova.compras) : nil
 
         let item = topo.items?.last
-        if antes.pagina != nova.pagina || antes.voltar != nova.voltar || item == nil {
+        let trocou = antes.pagina != nova.pagina || antes.voltar != nova.voltar || item == nil
+        if trocou {
             let novo = UINavigationItem()
             var pilha = [novo]
             if let voltar = nova.voltar {
@@ -258,10 +326,11 @@ final class Navegacao: UIViewController {
             }
             preenche(novo, nova)
             topo.setItems(pilha, animated: false)
-        } else if let item, antes.botoes != nova.botoes || antes.esquerda != nova.esquerda || antes.titulo != nova.titulo {
+        } else if let item, antes.botoes != nova.botoes || antes.esquerda != nova.esquerda {
             preenche(item, nova, anterior: antes)
         }
-        if antes.fundo != nova.fundo { poeFundo(nova.fundo) }
+        if let item = topo.items?.last { poeCabeca(item, antes.cabeca, nova.cabeca, novaTela: trocou) }
+        veu.alpha = nova.coberta ? 0 : 1
         topo.isHidden = false
         topo.overrideUserInterfaceStyle = nova.escura ? .dark : .unspecified
         mostraContinuar(nova.coberta ? nil : nova.continuar)
@@ -282,15 +351,6 @@ final class Navegacao: UIViewController {
     }
 
     private func preenche(_ item: UINavigationItem, _ t: Tela, anterior: Tela? = nil) {
-        if anterior?.titulo != t.titulo {
-            if anterior != nil {
-                let troca = CATransition()
-                troca.type = .fade
-                troca.duration = 0.2
-                topo.layer.add(troca, forKey: "titulo")
-            }
-            item.title = t.titulo
-        }
         if anterior == nil || anterior?.botoes != t.botoes || anterior?.esquerda != t.esquerda {
             itensDoTopo = [:]
             let direita = t.botoes.map { b in let i = botao(b); itensDoTopo[b.id] = i; return i }
@@ -329,8 +389,10 @@ final class Navegacao: UIViewController {
         }
         if modo != "lado" {
             let baixo = CGAffineTransform(translationX: 0, y: view.bounds.height)
-            topo.alpha = 0; rodape.alpha = 0
-            UIView.animate(withDuration: 0.25, delay: 0.2) { self.topo.alpha = 1; self.rodape.alpha = self.rodape.vazio ? 0 : 1 }
+            let titulo: CGFloat = tela.cabeca?.modo == .fixo ? 1 : 0
+            grande.layer.removeAllAnimations()
+            topo.alpha = 0; rodape.alpha = 0; grande.alpha = 0; veu.alpha = 0
+            UIView.animate(withDuration: 0.25, delay: 0.2) { self.topo.alpha = 1; self.grande.alpha = titulo; self.veu.alpha = 1; self.rodape.alpha = self.rodape.vazio ? 0 : 1 }
             if modo == "sobe" {
                 view.insertSubview(f, belowSubview: web.view)
                 web.view.transform = baixo
@@ -459,7 +521,6 @@ final class Navegacao: UIViewController {
         nova.loadViewIfNeeded()
         _ = nova.view.keyboardLayoutGuide   // passa a acompanhar o teclado desde já
         // As bordas das barras só valem com a página na mesma tela que elas.
-        poeFundo(false)
         ligaBordaDoRodape(false)
         muda(web, para: nova, em: nova.view)
         if let rolagem = web.webView?.scrollView {
@@ -484,7 +545,7 @@ final class Navegacao: UIViewController {
         view.endEditing(true)
         muda(web, para: self, em: view)
         view.insertSubview(ancora, belowSubview: web.view)
-        poeFundo(tela.fundo)
+        semBorda()
         ligaBordaDoRodape(true)
         web.webView?.callAsyncJavaScript("await NATIVO.folhaSaiu()", in: nil, in: .page) { [weak self] _ in
             guard let self else { return }
@@ -520,25 +581,24 @@ final class Navegacao: UIViewController {
     private var aviso: Aviso?
 
     /// Fica na janela, por cima da página, dos controles do iOS e da folha. Texto vazio tira o aviso.
-    func avisa(_ texto: String, acao: String, em lugar: String) {
-        if let antigo = aviso {
-            aviso = nil
-            UIView.animate(withDuration: 0.2, animations: { antigo.alpha = 0 }, completion: { _ in antigo.removeFromSuperview() })
-        }
+    func avisa(_ texto: String, acao: String, naFolha: Bool) {
+        aviso?.sai()
+        aviso = nil
         guard !texto.isEmpty, let janela = view.window else { return }
         let novo = Aviso(texto, acao: acao) { [weak self] in self?.js("avisoToque", 0) }
         aviso = novo
+        // Encosta no que estiver no pé da tela: teclado, botões, preparo em andamento ou o menu.
+        var pe = view.bounds.height - view.safeAreaInsets.bottom
+        if naFolha, let f = folha?.view {
+            pe = f.convert(f.keyboardLayoutGuide.layoutFrame, to: janela).minY
+        } else if !rodape.vazio {
+            pe = rodape.convert(rodape.bounds, to: janela).minY
+        } else if !abasEscondidas {
+            pe = abas.tabBar.convert(abas.tabBar.bounds, to: janela).minY
+            if tela.continuar != nil, continuar.window != nil { pe = min(pe, continuar.convert(continuar.bounds, to: janela).minY - 4) }
+        }
         janela.addSubview(novo)
-        var y = view.convert(topo.frame, to: janela).maxY + 8
-        let espaco = janela.bounds.width - 40
-        var t = novo.systemLayoutSizeFitting(CGSize(width: espaco, height: 0), withHorizontalFittingPriority: .fittingSizeLevel, verticalFittingPriority: .fittingSizeLevel)
-        if t.width > espaco { t = novo.systemLayoutSizeFitting(CGSize(width: espaco, height: 0), withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel) }
-        if lugar == "preparo" { y = janela.bounds.height - janela.safeAreaInsets.bottom - 100 - t.height }
-        // Na folha, embaixo e acima do teclado: em cima ele taparia a busca de quem adiciona vários itens.
-        if lugar == "folha", let f = folha?.view { y = f.convert(f.keyboardLayoutGuide.layoutFrame, to: janela).minY - 12 - t.height }
-        novo.frame = CGRect(x: (janela.bounds.width - t.width) / 2, y: y, width: t.width, height: t.height)
-        novo.alpha = 0
-        UIView.animate(withDuration: 0.2) { novo.alpha = 1 }
+        novo.entra(largura: janela.bounds.width, pe: pe - 10)
         UIAccessibility.post(notification: .announcement, argument: texto)
     }
 
@@ -646,11 +706,31 @@ struct Botao: Equatable {
     }
 }
 
+/// O título da tela e onde ele e o desenho do topo estão na página.
+struct Cabeca {
+    enum Modo: String { case fixo, entra, sempre }
+    var modo = Modo.entra, texto = ""
+    var tamanho: CGFloat = 40, meio: CGFloat = 0, fim: CGFloat = 0
+    var veu: (CGFloat, CGFloat) = (0, 28)
+
+    init?(_ d: Any?) {
+        guard let d = d as? [String: Any], let m = (d["modo"] as? String).flatMap({ Modo(rawValue: $0) }) else { return nil }
+        let n = { (v: Any?) in (v as? NSNumber).map { CGFloat($0.doubleValue) } }
+        modo = m
+        texto = d["texto"] as? String ?? ""
+        tamanho = n(d["tamanho"]) ?? 40
+        meio = n(d["meio"]) ?? 0
+        fim = n(d["fim"]) ?? 0
+        if let v = d["veu"] as? [Any], v.count == 2, let a = n(v[0]), let b = n(v[1]) { veu = (a, b) }
+    }
+}
+
 struct Tela {
-    var pagina = "", titulo = ""
+    var pagina = ""
+    var cabeca: Cabeca?
     var aba: String?, voltar: String?
     var compras = 0
-    var deslizar = false, fundo = false, coberta = false, escura = false
+    var deslizar = false, coberta = false, escura = false
     struct Continuar { var nome: String, detalhe: String }
     var continuar: Continuar?
     var rodape: [Rodape.Acao] = []
@@ -660,12 +740,11 @@ struct Tela {
     init() {}
     init(_ d: [String: Any]) {
         pagina = d["pagina"] as? String ?? ""
-        titulo = d["titulo"] as? String ?? ""
+        cabeca = Cabeca(d["cabeca"])
         aba = d["aba"] as? String
         voltar = d["voltar"] as? String
         compras = (d["compras"] as? NSNumber)?.intValue ?? 0
         deslizar = d["deslizar"] as? Bool ?? false
-        fundo = d["fundo"] as? Bool ?? false
         coberta = d["coberta"] as? Bool ?? false
         escura = d["escura"] as? Bool ?? false
         if let c = d["continuar"] as? [String: Any] { continuar = Continuar(nome: c["nome"] as? String ?? "", detalhe: c["detalhe"] as? String ?? "") }

@@ -97,13 +97,28 @@
     const c = el.cloneNode(true); c.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); c.setAttribute('width', 120); c.setAttribute('height', 120);
     im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(c));
   }
+  /* O título da tela é um só, do começo ao fim da rolagem. Nas abas, o iOS desenha o título e o encolhe no lugar.
+     Nas outras telas vale o título grande do iOS: o da página some ao entrar na barra e o pequeno aparece.
+     A página só diz onde as coisas estão; o Swift acompanha a rolagem. */
+  const doc = v => Math.round(v + scrollY), GRANDE = '.top h1,.sub-head h1,.cat-top h1,.rmain h1';
+  function cabeca(aba, voltar){
+    const h1 = $1('#app h1'), ilustra = $1('.hj-dish,.rhero,.cat-top'), barra = med.topo || 100;
+    if(!h1) return null;
+    const r = h1.getBoundingClientRect(), base = ilustra ? doc(ilustra.getBoundingClientRect().bottom) : 0;
+    const veu = ilustra ? [base - barra - 4, base - Math.round(barra * .55)] : [0, 28];
+    if(aba && !voltar && !ilustra) return {modo:'fixo', texto:h1.textContent.trim(), tamanho:parseFloat(getComputedStyle(h1).fontSize), meio:doc(r.top + r.height / 2), veu};
+    return {modo:'entra', texto:h1.textContent.trim(), fim:Math.max(base, h1.matches(GRANDE) ? doc(r.bottom) : 0), veu};
+  }
+  function some(){
+    const h = $1('#app .sub-head h1,#app .cat-top h1,#app .rmain h1'); if(!h || F) return;
+    const r = h.getBoundingClientRect(), o = Math.max(0, Math.min(1, (r.bottom - (med.topo || 100) + 14) / Math.min(r.height, 44)));
+    h.style.opacity = o < 1 ? o.toFixed(2) : '';
+  }
   function descreve(){
     const foto = $1('.ph-view');
-    if(foto) return {pagina:'foto', aba:null, voltar:null, deslizar:false, escura:true, esquerda:{id:'.ph-view button', icone:'xmark', rotulo:'Fechar', destaque:false, ativo:false}, botoes:[], rodape:[], titulo:'', compras:0, fundo:false, coberta:false};
+    if(foto) return {pagina:'foto', aba:null, voltar:null, deslizar:false, escura:true, esquerda:{id:'.ph-view button', icone:'xmark', rotulo:'Fechar', destaque:false, ativo:false}, botoes:[], rodape:[], cabeca:null, compras:0, coberta:false};
     const cook = $1('#cook:not([hidden])'), voltar = !cook && $1('#app a.back[href]'), aba = !cook && $1('#tabbar:not([hidden]) a[aria-current=page]');
-    const h1 = $1('#app h1'), selo = $1('#tabbar .badge'), ilustra = $1('.hj-cloth,.rhero,.cat-top');
-    const limite = med.topo || 100, passou = el => el.getBoundingClientRect().bottom <= limite;
-    const fundo = !cook && scrollY > 0 && !(ilustra && !passou(ilustra));
+    const selo = $1('#tabbar .badge');
     return {
       pagina: cook ? 'preparo' : hash(),
       aba: aba ? aba.dataset.tab : null,
@@ -111,11 +126,11 @@
       deslizar: !!voltar,
       esquerda: cook ? botao(['#cook [data-act=min]', 'chevron.down']) : botao(['#app button.back', 'xmark']),
       botoes: (cook ? PREPARO : BOTOES).map(botao).filter(Boolean),
-      titulo: cook ? $1('#cook .cook-n').textContent : fundo ? (h1 ? (passou(h1) ? h1.textContent.trim() : '') : 'Hoje') : '',
+      cabeca: cook ? {modo:'sempre', texto:$1('#cook .cook-n').textContent} : cabeca(aba, voltar),
       compras: selo && !selo.hidden ? +selo.textContent || 0 : 0,
       rodape: (cook ? RODAPE_PREPARO : RODAPE).map(acao).filter(Boolean),
       continuar: aba ? continuar() : null,
-      fundo, coberta: !!$1('#ring:not([hidden])')
+      coberta: !!$1('#ring:not([hidden])')
     };
   }
   /* Aviso curto: a página cria e conta o tempo; o Swift desenha por cima de tudo, folha e controles inclusive. */
@@ -123,7 +138,7 @@
   function aviso(){
     const t = $1('.toast'); if(t===avisado) return;
     avisado = t; const b = t && t.querySelector('button');
-    chama('aviso', t ? {texto:t.querySelector('span').textContent, acao:b ? b.textContent : '', lugar:F && F.visivel ? 'folha' : $1('#cook:not([hidden])') ? 'preparo' : ''} : {}).catch(()=>{});
+    chama('aviso', t ? {texto:t.querySelector('span').textContent, acao:b ? b.textContent : '', folha:!!(F && F.visivel)} : {}).catch(()=>{});
   }
   let quadro = 0;
   function atualiza(){
@@ -195,7 +210,7 @@
     if(!F.saindo) F.relogio = setTimeout(()=>{ if(F){ F.saindo = true; chama('folhaFecha').catch(()=>{}) } }, 0);
   }
 
-  addEventListener('scroll', pede, {passive:true});
+  addEventListener('scroll', ()=>{ some(); pede() }, {passive:true});
   addEventListener('resize', pede); addEventListener('input', pede);
   document.fonts.ready.then(pede);
   addEventListener('hashchange', pede);
@@ -237,6 +252,7 @@
     ir, abreFolha, fechaFolha,
     fecha(){ ir(veio, 'desce') },
     medidasFolha(m){ const r = raizHtml.style; r.setProperty('--folha-t', m.topo + 'px'); r.setProperty('--folha-b', m.baixo + 'px'); pede() },
+    tema(modo){ chama('tema', {modo}).catch(()=>{}) },
     avisoToque(){ const b = $1('.toast button'); if(b) b.click() },
     folhaToque(){ const b = F && F.visivel && F.wrap.querySelector('.sh-done'); if(b) b.click() },
     /* A página voltou para o lugar: por botão (o app já fechou) ou porque a pessoa arrastou a folha. */

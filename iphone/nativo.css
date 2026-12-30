@@ -3,9 +3,9 @@
 #tabbar{visibility:hidden;pointer-events:none}
 #app .back,.hj-gear,.ch-acts,.top .btn,.top-b,.cook-top>*,.ph-view .icon-btn{visibility:hidden}
 .ed-actions [data-act=save]{display:none}
-.top h1,.hj-tag{max-width:calc(100% - 120px)}
+/* Nas abas, o título também é do iOS: encolhe no lugar ao rolar */
+.top h1{max-width:calc(100% - 120px);visibility:hidden}
 .top{padding-top:var(--safe-t)}
-.hj-tag{top:calc(var(--safe-t) + 5px)}
 body.tabs-on .wrap,.hj-main{padding-bottom:calc(var(--nav-b,83px) + 24px)}
 body.cookbar-on .wrap,body.cookbar-on .hj-main{padding-bottom:calc(var(--nav-b,83px) + 96px)}
 .vidro #cookbar{visibility:hidden;pointer-events:none}
@@ -38,3 +38,4 @@ body.cookbar-on .wrap,body.cookbar-on .hj-main{padding-bottom:calc(var(--nav-b,8
 
 /* Os avisos curtos são desenhados pelo iOS */
 .toast{visibility:hidden}
+@media (prefers-color-scheme:dark){.folha{--bg:#1C1615;--surface:#2A2220;--soft:#352B28;--press:#352B28}}

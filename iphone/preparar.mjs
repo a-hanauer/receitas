@@ -18,6 +18,7 @@ rmSync(www, {recursive:true, force:true});
 mkdirSync(www);
 for(const f of ['style.css', 'js', 'fontes']) cpSync(join(web, f), join(www, f), {recursive:true});
 for(const f of ['nativo.js', 'nativo.css']) cpSync(join(aqui, f), join(www, f));
+cpSync(join(aqui, 'caprasimo.ttf'), join(www, 'fontes/caprasimo.ttf'));  // a mesma fonte dos títulos, para o iOS
 rmSync(join(www, 'js/tabbar.js'));  // no iPhone o menu de baixo é o do sistema
 
 let html = readFileSync(join(web, 'index.html'), 'utf8');

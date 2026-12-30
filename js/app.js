@@ -628,6 +628,7 @@ function render(){
   return 'redirect';
 }
 function route(){
+  if((DB.prefs.tema || 'sistema')!==TEMA) aplicaTema();
   const h = parts();
   closeSheet(true); closeCook();
   if(h[0] && h[0]!=='r' && !['receitas','despensa','compras','calendario','ajustes','nova','editar','versao'].includes(h[0]) && REC(h[0])){ location.replace('#/r/' + h[0]); return }
@@ -668,29 +669,28 @@ function renderToday(){
   const free = ALL().filter(c=>!todays.some(p=>p.rid===c.id));
   const order = list => list.sort((a,b)=>(isKind(b,want) - isKind(a,want)) || (status(b).ok - status(a).ok) || hash(a.id) - hash(b.id));
   const sug = hasPantry() ? order(free.filter(canMake)) : [];
-  const today = cap(new Date().toLocaleDateString('pt-BR', {weekday:'long', day:'numeric', month:'long'}));
-
-  // topo: a receita de hoje ou, sem nada planejado, uma ideia
-  let c, info, acts, tag;
+  // topo: a receita de hoje ou, sem nada planejado, ideias para passar com o dedo
+  const lamina = (c, info, acts='') => `<div class="hj-s"><a class="hj-dish" href="#/r/${c.id}" aria-label="Abrir ${esc(c.name)}">${art(c)}</a><div class="hj-t"><h2>${esc(c.name)}</h2><div class="hj-info"><p>${info}</p>${acts}</div></div></div>`;
+  let ideias = [], laminas;
   if(hero){
-    c = REC(hero.rid); const s = status(c, cfgOf(c,hero)), going = resumeIdx(c)!=null;
-    tag = going ? 'Em preparo' : `Hoje, ${fmtD(t, {day:'numeric', month:'long'})}`;
-    info = `${tempoTxt(c,hero)}, ${portionTxt(c,hero)}<br>${s.ok || s.swapOnly ? `<span class="${stCls(s)}">${esc(statusShort(s))}</span>` : `<a class="miss" href="#/compras">${esc(statusShort(s))}</a>`}`;
-    acts = `<button class="btn primary" data-cook="${hero.id}">${going ? 'Continuar' : 'Começar preparo'}</button>`;
+    const c = REC(hero.rid), s = status(c, cfgOf(c,hero)), going = resumeIdx(c)!=null;
+    laminas = lamina(c, `${tempoTxt(c,hero)}, ${portionTxt(c,hero)}<br>${s.ok || s.swapOnly ? `<span class="${stCls(s)}">${esc(statusShort(s))}</span>` : `<a class="miss" href="#/compras">${esc(statusShort(s))}</a>`}`,
+      `<button class="btn primary" data-cook="${hero.id}">${going ? 'Continuar' : 'Começar preparo'}</button>`);
   } else {
-    const pool = order((sug.length ? sug : free).filter(temArte)), list = pool.length ? pool : sug.length ? sug : order(free);
-    c = list[IDEIA % list.length]; const s = status(c);
-    tag = today; info = `${tempoTxt(c)}${kc(c)}<br><span class="${stCls(s)}">${esc(statusShort(s))}</span>`;
-    acts = '';
+    const pool = order((sug.length ? sug : free).filter(temArte));
+    ideias = (pool.length ? pool : sug.length ? sug : order(free)).slice(0, 6);
+    if(ideias.length < 6) ideias = [...ideias, ...order(free.filter(c=>temArte(c) && !ideias.includes(c)))].slice(0, 6);
+    IDEIA = Math.min(IDEIA, ideias.length - 1);
+    laminas = ideias.map(c=>{ const s = status(c); return lamina(c, `${tempoTxt(c)}${kc(c)}<br><span class="${stCls(s)}">${esc(statusShort(s))}</span>`) }).join('');
   }
-  const heroH = `<div class="hj-cloth"><a class="hj-dish" href="#/r/${c.id}" aria-label="Abrir ${esc(c.name)}">${art(c)}</a><p class="hj-tag">${tag}</p><a class="icon-btn tile hj-gear" href="#/ajustes" aria-label="Ajustes">${ICON.gear}</a></div>
-    <section class="hj-main scal"><h1>${hero ? esc(c.name) : `Que tal ${esc(lowerFirst(c.name))}?`}</h1>
-      <div class="hj-info"><p>${info}</p>${acts}</div>
-      ${hero ? '' : `<div class="hj-acts"><button class="btn primary" data-fazer="${c.id}">Fazer hoje</button><button class="btn soft" data-outra>Outra ideia</button></div><button class="btn line block" data-add="${t}">${ICON.plus}Escolher outra receita</button>`}`;
+  const heroH = `<h1 class="so-leitor">Hoje</h1><div class="hj-top"><div class="hj-car" ${ideias.length ? 'role="group" aria-label="Ideias para hoje"' : ''}>${laminas}</div></div>
+    <a class="icon-btn tile hj-gear" href="#/ajustes" aria-label="Ajustes">${ICON.gear}</a>
+    <section class="hj-main">
+      ${hero ? '' : `${ideias.length > 1 ? `<div class="hj-dots" aria-hidden="true">${ideias.map((_,i)=>`<i class="${i===IDEIA ? 'on' : ''}"></i>`).join('')}</div>` : ''}<button class="btn primary block" data-fazer>Fazer hoje</button><button class="btn line block" data-add="${t}">${ICON.plus}Escolher outra receita</button>`}`;
   const lateH = late.length ? `<section class="td-late"><h2>Ficou para trás</h2>${late.map(p=>`<div class="td-li">${planRow(p)}<div class="td-acts"><button class="tbtn p" data-late="hoje" data-id="${p.id}">Fazer hoje</button><button class="tbtn" data-late="fiz" data-id="${p.id}">Já fiz</button><button class="tbtn" data-late="tirar" data-id="${p.id}">Tirar</button></div></div>`).join('')}</section>` : '';
   const nextH = next.length ? `<div class="td-k"><h2>Próximos dias</h2><a href="#/calendario">Calendário</a></div>
     <div class="hj-next">${next.map((p,i)=>{ const x = REC(p.rid); return `<a href="#/r/${x.id}" aria-label="${dayLabel(p.date, true)}: ${esc(x.name)}"><span class="mini m${i}">${art(x)}</span><b>${dayLabel(p.date)}</b></a>` }).join('')}</div>` : '';
-  const strip = sug.filter(x=>x!==c).slice(0,8);
+  const vistas = hero ? [REC(hero.rid)] : ideias, outras = sug.filter(x=>!vistas.includes(x)), strip = (outras.length > 2 ? outras : sug.filter(x=>x!==vistas[0])).slice(0,8);
   const sugH = strip.length ? `<div class="td-k"><h2>Com o que tem em casa</h2><button data-all>Ver todas</button></div>
     <div class="td-strip">${strip.map(x=>`<a href="#/r/${x.id}"><span class="sw">${art(x)}</span><b>${esc(x.name)}</b><small>${tempoTxt(x)}${kc(x)}</small></a>`).join('')}</div>` : '';
   $('#app').innerHTML = `<div class="hj">${heroH}
@@ -701,8 +701,7 @@ function renderToday(){
     const b = e.target.closest('button'); if(!b) return;
     if(b.dataset.cook){ const pl = DB.plan.find(x=>x.id===b.dataset.cook); if(pl) startCook(REC(pl.rid), pl.id); return }
     if(b.dataset.add){ openAddSheet(b.dataset.add); return }
-    if(b.dataset.outra!=null){ IDEIA++; haptic(); const y = scrollY; renderToday(); scrollTo(0,y); return }
-    if(b.dataset.fazer){ planToday(REC(b.dataset.fazer)); return }
+    if(b.dataset.fazer!=null){ planToday(ideias[IDEIA]); return }
     if(b.dataset.all!=null){ RQ.now = true; RQ.q = ''; RQ.meal = 'all'; location.hash = '#/receitas/todas'; return }
     if(b.dataset.late){
       const pl = DB.plan.find(x=>x.id===b.dataset.id); if(!pl) return;
@@ -715,6 +714,15 @@ function renderToday(){
       else { save(); refresh(); toast('Tirado do cardápio', {label:'Desfazer', fn:undo()}) }
     }
   };
+  const car = $('.hj-car');
+  if(ideias.length > 1){
+    car.scrollLeft = IDEIA * car.clientWidth;
+    car.onscroll = ()=>{
+      const i = Math.max(0, Math.min(ideias.length - 1, Math.round(car.scrollLeft / car.clientWidth)));
+      if(i===IDEIA || !car.clientWidth) return;
+      IDEIA = i; document.querySelectorAll('.hj-dots i').forEach((d,k)=>d.classList.toggle('on', k===i));
+    };
+  }
 }
 /* põe a receita no dia, com a porção ou a forma escolhida nela */
 function planNew(c, day){
@@ -1565,6 +1573,18 @@ function privacidade(){
       <p>A câmera e as fotos só são usadas quando você toca em Adicionar foto. O alarme só avisa o fim dos timers.</p>
       <p>Nada é enviado, a não ser o que você mesmo compartilhar. Para apagar tudo, apague o app.</p></div>`, null, {label:'Privacidade'});
 }
+/* Tema: o app acompanha o aparelho ou fica sempre claro ou escuro. No iPhone, quem troca é o iOS; na web,
+   as regras de modo escuro do CSS são ligadas ou desligadas. */
+const TEMAS = [['sistema','Sistema'],['claro','Claro'],['escuro','Escuro']];
+let TEMA = 'sistema';
+function aplicaTema(){
+  const t = TEMA = DB.prefs.tema || 'sistema';
+  if(NAT){ NAT.tema(t); return }
+  document.documentElement.style.colorScheme = t==='claro' ? 'light' : t==='escuro' ? 'dark' : '';
+  for(const f of document.styleSheets) for(const r of f.cssRules) if(r.media && (r._tema || /color-scheme: ?dark/.test(r.media.mediaText))){
+    r._tema = r._tema || r.media.mediaText; r.media.mediaText = t==='claro' ? 'not all' : t==='escuro' ? 'all' : r._tema }
+  document.querySelectorAll('meta[name=theme-color]').forEach(m=>{ m._tema = m._tema || m.media; const escura = /dark/.test(m._tema); m.media = t==='sistema' ? m._tema : (t==='escuro')===escura ? 'all' : 'not all' });
+}
 function renderSettings(){
   document.title = 'Ajustes';
   const O = DB.prefs.oven, sg = ovenSuggestion();
@@ -1573,6 +1593,10 @@ function renderSettings(){
   const sw = (act, on, lbl) => `<button class="switch" role="switch" aria-checked="${on}" data-act="${act}" aria-label="${lbl}"></button>`;
   $('#app').innerHTML = `<div class="wrap">
     <header class="sub-head"><a class="back" href="#/">${ICON.back}Hoje</a><h1>Ajustes</h1></header>
+
+    <section class="set-sec"><h2>Aparência</h2>
+      <div class="seg" id="tema">${TEMAS.map(([k,l])=>`<button data-tema="${k}" aria-pressed="${(DB.prefs.tema || 'sistema')===k}">${l}</button>`).join('')}</div>
+      <p class="cap">Em Sistema, o app acompanha o ${NAT ? 'iPhone' : 'aparelho'}.</p></section>
 
     <section class="set-sec"><h2>Seu forno</h2><div class="card">
       <div class="set-row"><span class="t"><b>Ventilação (turbo)</b><small>Baixa a temperatura de todas as receitas em 20 °C.</small></span>${sw('fan', O.fan, 'Forno com ventilação')}</div>
@@ -1636,6 +1660,7 @@ function renderSettings(){
   $('#app').onclick = async e=>{
     const b = e.target.closest('button'); if(!b) return;
     const re = () => { save(); refresh() };
+    if(b.dataset.tema){ DB.prefs.tema = b.dataset.tema; aplicaTema(); return re() }
     if(b.dataset.step){ const d = +b.dataset.d; if(b.dataset.step==='temp') O.temp = Math.max(-30, Math.min(30, O.temp + d)); else applyOvenTime(O.time + d); return re() }
     switch(b.dataset.act){
       case 'fan': O.fan = !O.fan; re(); break;

@@ -27,7 +27,8 @@ final class Folha: UIViewController, UIAdaptivePresentationControllerDelegate {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(named: "Fundo")
+        // Um tom acima da tela no escuro, para a folha se destacar (o mesmo --bg da .folha no nativo.css).
+        view.backgroundColor = UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.11, green: 0.086, blue: 0.082, alpha: 1) : .white }
         navigationItem.largeTitleDisplayMode = .never
     }
 
@@ -138,51 +139,134 @@ final class Rodape: UIStackView {
     }
 }
 
+// MARK: Desfoque do topo
+
+/// Desfoque suave atrás das barras. A força (0 a 1) vem da rolagem, então ele aparece aos poucos, sem salto.
+final class Veu: UIView {
+    var forca: CGFloat = 0 { didSet { if forca != oldValue { pinta() } } }
+    private let desfoque = UIVisualEffectView(effect: UIBlurEffect(style: .regular))
+    private let corte = CAGradientLayer(), cor = CAGradientLayer(), molde = UIView()
+
+    init() {
+        super.init(frame: .zero)
+        molde.layer.addSublayer(corte)
+        desfoque.mask = molde
+        addSubview(desfoque)
+        layer.addSublayer(cor)
+        accessibilityElementsHidden = true
+        pinta()
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        desfoque.frame = bounds
+        molde.frame = bounds
+        corte.frame = bounds
+        cor.frame = bounds
+        CATransaction.commit()
+    }
+
+    override func traitCollectionDidChange(_ antes: UITraitCollection?) { super.traitCollectionDidChange(antes); pinta() }
+
+    private func pinta() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let preto = UIColor.black, fundo = (UIColor(named: "Fundo") ?? .systemBackground).resolvedColor(with: traitCollection)
+        corte.colors = [preto.withAlphaComponent(forca).cgColor, preto.withAlphaComponent(forca).cgColor, preto.withAlphaComponent(0).cgColor]
+        corte.locations = [0, 0.6, 1]
+        cor.colors = [fundo.withAlphaComponent(0.85 * forca).cgColor, fundo.withAlphaComponent(0.65 * forca).cgColor, fundo.withAlphaComponent(0).cgColor]
+        cor.locations = [0, 0.6, 1]
+        isHidden = forca == 0
+        CATransaction.commit()
+    }
+}
+
 // MARK: Aviso curto
 
+/// Cápsula de vidro logo acima do menu de baixo: o que aconteceu à esquerda, a ação (Desfazer) à direita.
+/// Sai sozinha quando a página tira o aviso, ou arrastada para baixo.
 final class Aviso: UIView {
+    private let linha = UIStackView(), rotulo = UILabel()
+    private let temAcao: Bool
+
     init(_ texto: String, acao: String, toque: @escaping () -> Void) {
+        temAcao = !acao.isEmpty
         super.init(frame: .zero)
-        backgroundColor = UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.231, green: 0.157, blue: 0.141, alpha: 1) : UIColor(red: 0.165, green: 0.082, blue: 0.071, alpha: 1) }
-        layer.cornerRadius = 22
-        layer.cornerCurve = .continuous
+        let fundo: UIVisualEffectView
+        if #available(iOS 26.0, *) {
+            let vidro = UIGlassEffect(style: .regular)
+            vidro.tintColor = UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.2, green: 0.165, blue: 0.153, alpha: 0.85) : UIColor(white: 1, alpha: 0.85) }
+            fundo = UIVisualEffectView(effect: vidro)
+            fundo.cornerConfiguration = .capsule(maximumRadius: 25)
+        } else {
+            fundo = UIVisualEffectView(effect: UIBlurEffect(style: .systemThickMaterial))
+            fundo.layer.cornerRadius = 25
+            fundo.layer.cornerCurve = .continuous
+            fundo.clipsToBounds = true
+        }
         layer.shadowColor = UIColor.black.cgColor
-        layer.shadowOpacity = 0.25
-        layer.shadowRadius = 12
-        layer.shadowOffset = CGSize(width: 0, height: 6)
-        let rotulo = UILabel()
+        layer.shadowOpacity = 0.12
+        layer.shadowRadius = 14
+        layer.shadowOffset = CGSize(width: 0, height: 4)
+        fundo.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        addSubview(fundo)
+
         rotulo.text = texto
-        rotulo.font = .systemFont(ofSize: 15, weight: .semibold)
-        rotulo.textColor = .white
+        rotulo.font = .systemFont(ofSize: 15, weight: .medium)
+        rotulo.textColor = .label
         rotulo.numberOfLines = 0
-        let linha = UIStackView(arrangedSubviews: [rotulo])
+        rotulo.textAlignment = temAcao ? .natural : .center
+        linha.addArrangedSubview(rotulo)
         linha.alignment = .center
-        linha.spacing = 16
-        if !acao.isEmpty {
+        linha.spacing = 12
+        if temAcao {
             var c = UIButton.Configuration.plain()
-            c.contentInsets = .zero
-            c.baseForegroundColor = UIColor(red: 1, green: 0.894, blue: 0.561, alpha: 1)
+            c.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 20)
+            c.baseForegroundColor = UIColor(named: "Vermelho")
             var fonte = AttributeContainer()
-            fonte.font = .systemFont(ofSize: 15, weight: .bold)
+            fonte.font = .systemFont(ofSize: 15, weight: .semibold)
             c.attributedTitle = AttributedString(acao, attributes: fonte)
             let b = UIButton(configuration: c, primaryAction: UIAction { _ in toque() })
-            b.heightAnchor.constraint(equalToConstant: 44).isActive = true
+            b.heightAnchor.constraint(equalToConstant: 50).isActive = true
             b.setContentCompressionResistancePriority(.required, for: .horizontal)
             b.setContentHuggingPriority(.required, for: .horizontal)
             linha.addArrangedSubview(b)
         }
         linha.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(linha)
-        // Com botão, a altura mínima de 44 já dá o respiro.
-        let respiro: CGFloat = acao.isEmpty ? 12 : 1
+        fundo.contentView.addSubview(linha)
         NSLayoutConstraint.activate([
-            linha.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 18),
-            linha.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -18),
-            linha.topAnchor.constraint(equalTo: topAnchor, constant: respiro),
-            linha.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -respiro)
+            linha.leadingAnchor.constraint(equalTo: fundo.contentView.leadingAnchor, constant: 20),
+            linha.trailingAnchor.constraint(equalTo: fundo.contentView.trailingAnchor, constant: temAcao ? 0 : -20),
+            linha.topAnchor.constraint(equalTo: fundo.contentView.topAnchor),
+            linha.bottomAnchor.constraint(equalTo: fundo.contentView.bottomAnchor)
         ])
+        let arrasto = UISwipeGestureRecognizer(target: self, action: #selector(sai))
+        arrasto.direction = .down
+        addGestureRecognizer(arrasto)
     }
     required init?(coder: NSCoder) { fatalError() }
+
+    /// Com ação, tem a largura do menu; sem ação, a do texto.
+    func entra(largura: CGFloat, pe: CGFloat) {
+        let cheia = largura - 40
+        let botao = linha.arrangedSubviews.count > 1 ? linha.arrangedSubviews[1].systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width + linha.spacing : 20
+        let texto = rotulo.sizeThatFits(CGSize(width: cheia - 20 - botao, height: .greatestFiniteMagnitude))
+        let l = temAcao ? cheia : min(cheia, ceil(texto.width) + 42)
+        let a = max(50, ceil(texto.height) + 24)
+        frame = CGRect(x: (largura - l) / 2, y: pe - a, width: l, height: a)
+        layoutIfNeeded()
+        alpha = 0
+        transform = CGAffineTransform(translationX: 0, y: 24)
+        UIView.animate(withDuration: 0.35, delay: 0, usingSpringWithDamping: 0.85, initialSpringVelocity: 0) { self.alpha = 1; self.transform = .identity }
+    }
+
+    @objc func sai() {
+        isUserInteractionEnabled = false
+        UIView.animate(withDuration: 0.22, animations: { self.alpha = 0; self.transform = CGAffineTransform(translationX: 0, y: 24) }, completion: { _ in self.removeFromSuperview() })
+    }
 }
 
 // MARK: Preparo em andamento

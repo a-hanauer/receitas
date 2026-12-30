@@ -14,7 +14,7 @@ class ReceitasPlugin: CAPPlugin, CAPBridgedPlugin {
         "lerEstado", "salvarEstado", "salvarFoto", "lerFoto", "apagarFoto", "apagarFotos",
         "marcarAlarme", "cancelarAlarme", "abrirAjustes", "manterTela", "vibrar", "compartilhar",
         "barras", "antesDeEntrar", "entrar", "escolher",
-        "controles", "focar", "figura", "aviso", "folhaPrepara", "folhaCancela", "folhaAbre", "folhaMuda", "folhaFecha"
+        "controles", "focar", "figura", "aviso", "tema", "folhaPrepara", "folhaCancela", "folhaAbre", "folhaMuda", "folhaFecha"
     ].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
 
     // MARK: Navegação
@@ -39,9 +39,14 @@ class ReceitasPlugin: CAPPlugin, CAPBridgedPlugin {
         navegacao(call) { $0.controles.mostra(lista); call.resolve() }
     }
 
+    @objc func tema(_ call: CAPPluginCall) {
+        let modo = call.getString("modo") ?? "sistema"
+        navegacao(call) { $0.muda(tema: modo); call.resolve() }
+    }
+
     @objc func aviso(_ call: CAPPluginCall) {
-        let texto = call.getString("texto") ?? "", acao = call.getString("acao") ?? "", lugar = call.getString("lugar") ?? ""
-        navegacao(call) { $0.avisa(texto, acao: acao, em: lugar); call.resolve() }
+        let texto = call.getString("texto") ?? "", acao = call.getString("acao") ?? "", naFolha = call.getBool("folha") ?? false
+        navegacao(call) { $0.avisa(texto, acao: acao, naFolha: naFolha); call.resolve() }
     }
 
     @objc func focar(_ call: CAPPluginCall) { navegacao(call) { $0.controles.foca(call.getString("id") ?? ""); call.resolve() } }
