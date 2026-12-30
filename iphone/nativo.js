@@ -105,14 +105,16 @@
     const h1 = $1('#app h1'), ilustra = $1('.hj-dish,.rhero,.cat-top'), barra = med.topo || 100;
     if(!h1) return null;
     const r = h1.getBoundingClientRect(), base = ilustra ? doc(ilustra.getBoundingClientRect().bottom) : 0;
+    const fim = ilustra ? base + Math.round(barra * .45) : 0;   // com desenho, o título só entra depois que o desenho saiu de baixo da barra
     const veu = ilustra ? [base - barra - 4, base - Math.round(barra * .55)] : [0, 28];
     if(aba && !voltar && !ilustra) return {modo:'fixo', texto:h1.textContent.trim(), tamanho:parseFloat(getComputedStyle(h1).fontSize), meio:doc(r.top + r.height / 2), veu};
-    return {modo:'entra', texto:h1.textContent.trim(), fim:Math.max(base, h1.matches(GRANDE) ? doc(r.bottom) : 0), veu};
+    return {modo:'entra', texto:h1.textContent.trim(), fim:Math.max(fim, h1.matches(GRANDE) ? doc(r.bottom) : 0), veu};
   }
   function some(){
-    const h = $1('#app .sub-head h1,#app .cat-top h1,#app .rmain h1'); if(!h || F) return;
-    const r = h.getBoundingClientRect(), o = Math.max(0, Math.min(1, (r.bottom - (med.topo || 100) + 14) / Math.min(r.height, 44)));
-    h.style.opacity = o < 1 ? o.toFixed(2) : '';
+    if(!F) document.querySelectorAll('#app .sub-head h1,#app .cat-top h1,#app .cat-top p,#app .rmain h1').forEach(h=>{
+      const r = h.getBoundingClientRect(), o = Math.max(0, Math.min(1, (r.bottom - (med.topo || 100) + 14) / Math.min(r.height, 44)));
+      h.style.opacity = o < 1 ? o.toFixed(2) : '';
+    });
   }
   function descreve(){
     const foto = $1('.ph-view');

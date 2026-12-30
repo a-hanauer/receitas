@@ -128,12 +128,14 @@ final class Rodape: UIStackView {
     private static func estilo(_ a: Acao) -> UIButton.Configuration {
         var c: UIButton.Configuration
         if #available(iOS 26.0, *) { c = a.destaque ? .prominentGlass() : .glass() } else { c = a.destaque ? .filled() : .gray() }
-        if a.destaque { c.baseBackgroundColor = vermelhoCheio; c.baseForegroundColor = .white } else { c.baseForegroundColor = .label }
+        c.baseForegroundColor = a.destaque ? .white : .label
+        if a.destaque { c.baseBackgroundColor = vermelhoCheio }
         c.cornerStyle = .capsule
         c.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
         c.titleLineBreakMode = .byTruncatingTail
         var texto = AttributeContainer()
         texto.font = .systemFont(ofSize: 17, weight: .semibold)
+        if a.destaque { texto.foregroundColor = UIColor.white }   // senão o vidro deixa o branco rosado
         c.attributedTitle = AttributedString(a.rotulo, attributes: texto)
         return c
     }
@@ -342,7 +344,7 @@ struct Controle {
     var cara: String { [estilo, simbolo, texto, "\(perigo)", "\(fonte)"].joined(separator: "|") }
 }
 
-/// Botão do iOS dentro da página. Os principais e neutros são de vidro, iguais aos do rodapé.
+/// Botão do iOS dentro da página. Os principais têm cor cheia e os neutros são de vidro.
 final class BotaoNaPagina: UIButton {
     private var cara = ""
 
@@ -355,8 +357,9 @@ final class BotaoNaPagina: UIButton {
         var e: UIButton.Configuration
         let destaque = c.estilo == "principal" || c.estilo == "marcado"
         if c.estilo == "texto" { e = .plain() }
-        else if #available(iOS 26.0, *) { e = destaque ? .prominentGlass() : .glass() }
-        else { e = destaque ? .filled() : .gray() }
+        else if destaque { e = .filled() }   // cor cheia: no vidro colorido o texto perde contraste
+        else if #available(iOS 26.0, *) { e = .glass() }
+        else { e = .gray() }
         switch c.estilo {
         case "principal": e.baseBackgroundColor = vermelhoCheio; e.baseForegroundColor = .white
         case "marcado": e.baseBackgroundColor = UIColor(red: 1, green: 0.886, blue: 0.541, alpha: 1); e.baseForegroundColor = UIColor(red: 0.165, green: 0.086, blue: 0.071, alpha: 1)

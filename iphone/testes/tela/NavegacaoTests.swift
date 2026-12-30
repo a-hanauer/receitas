@@ -160,9 +160,12 @@ final class NavegacaoTests: XCTestCase {
     }
 
     func test6BotaoDaPagina() {
-        toca(app.buttons["Fazer hoje"], "Fazer hoje")
+        // Com uma receita já marcada para hoje, o botão da tela é outro.
+        if app.buttons["Fazer hoje"].waitForExistence(timeout: 3) { toca(app.buttons["Fazer hoje"], "Fazer hoje") }
         XCTAssertTrue(app.buttons["Começar preparo"].waitForExistence(timeout: 5), "Fazer hoje não pôs a receita no dia")
         espera(1)
         foto("nav-botoes-hoje")
+        toca(app.buttons["Começar preparo"], "Começar preparo")
+        XCTAssertTrue(app.navigationBars.buttons["Minimizar preparo"].waitForExistence(timeout: 10), "Começar preparo não abriu o preparo")
     }
 }

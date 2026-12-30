@@ -70,8 +70,11 @@ if [ -n "${TELAS:-}" ]; then
   xcrun simctl ui "$SIM" appearance light
   xcrun simctl terminate "$SIM" "$ID" 2>/dev/null || true
   TELA=ok
-  [ -n "$SO" ] || TEST_RUNNER_CAPTURAS="$PWD/capturas" xcodebuild test-without-building -project ios/App/App.xcodeproj -scheme App -destination "id=$SIM" \
-    -derivedDataPath ios/App/build -only-testing:Tela/NavegacaoTests > capturas/tela.log 2>&1 || TELA=falhou
+  # [toques:5|6] junto de [telas:…] roda só esses testes de toque
+  T=$(sed -n 's/.*\[toques:\([0-9|]*\)\].*/\1/p' <<<"$TELAS" | head -1); SO_T=()
+  for n in ${T//|/ }; do SO_T+=("-only-testing:Tela/NavegacaoTests/$(grep -oE "func test$n[A-Za-z]*" testes/tela/NavegacaoTests.swift | cut -c6-)"); done
+  [ -n "$SO" ] && [ -z "$T" ] || TEST_RUNNER_CAPTURAS="$PWD/capturas" xcodebuild test-without-building -project ios/App/App.xcodeproj -scheme App -destination "id=$SIM" \
+    -derivedDataPath ios/App/build "${SO_T[@]:--only-testing:Tela/NavegacaoTests}" > capturas/tela.log 2>&1 || TELA=falhou
   grep -aE "Test Case|error:" capturas/tela.log 2>/dev/null | cut -c1-300 || true
   xcrun simctl shutdown "$SIM"
   ! grep -aq 'TESTE erro' capturas/*.log && [ "$TELA" = ok ]
