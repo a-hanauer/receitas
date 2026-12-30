@@ -22,9 +22,14 @@ xcrun simctl install "$SIM" "$APP"
 abrir(){
   xcrun simctl terminate "$SIM" "$ID" 2>/dev/null || true
   SIMCTL_CHILD_TESTE_JS="$2" xcrun simctl launch --stderr="$PWD/capturas/$1.log" "$SIM" "$ID" >/dev/null
-  for _ in $(seq 60); do grep -aq TESTE "capturas/$1.log" 2>/dev/null && break; sleep 1; done; sleep 2
+  for _ in $(seq 60); do
+    grep -aq TESTE "capturas/$1.log" 2>/dev/null && break
+    grep -aq 'Terminating app\|Fatal error' "capturas/$1.log" 2>/dev/null && break
+    sleep 1
+  done; sleep 2
   xcrun simctl io "$SIM" screenshot "capturas/$1.png" 2>/dev/null
-  grep -a 'TESTE' "capturas/$1.log" || echo "$1: sem resultado"
+  grep -a 'TESTE' "capturas/$1.log" || { echo "TESTE $1: sem resultado"; grep -av '^$' "capturas/$1.log" | cut -c1-400 | head -30
+    R=$(ls -t ~/Library/Logs/DiagnosticReports/App*.ips 2>/dev/null | head -1); [ -z "$R" ] || python3 testes/queda.py "$R"; }
 }
 
 # Capturas da página da loja, em tamanho real: só estas, com dados de exemplo.
@@ -41,7 +46,8 @@ fi
 # Revisão de design: as telas e folhas de verdade, no claro e no escuro, e os testes de navegação.
 if [ -n "${TELAS:-}" ]; then
   D="$(cat testes/loja.js)"; P="await new Promise(r=>setTimeout(r, 1500));"
-  ve(){ abrir "$1" "$D location.hash = '#/$2'; route(); await new Promise(r=>setTimeout(r, 700)); ${3:-} $P return 'ok'"; }
+  SO=$(sed -n 's/.*\[telas:\([^]]*\)\].*/\1/p' <<<"$TELAS" | head -1)   # [telas:f0] fotografa só as que começam assim
+  ve(){ [[ -z "$SO" || $1 =~ ^($SO) ]] || return 0; abrir "$1" "$D location.hash = '#/$2'; route(); await new Promise(r=>setTimeout(r, 700)); ${3:-} $P return 'ok'"; }
   CK="S(REC('cenoura')).cookAt = 3; S(REC('cenoura')).cookTs = Date.now();"
   ve t01-hoje ''; ve t02-busca receitas "document.querySelector('[data-busca]').click(); document.activeElement.blur();"; ve t03-receita r/cenoura; ve t04-rolada r/cenoura "scrollTo(0, 560);"
   ve t05-continuar receitas "$CK refresh();"; ve t06-ajustes ajustes; ve t07-preparo r/cenoura "startCook(REC('cenoura'));"; ve t08-nova nova; ve t09-mes calendario "CAL.view = 'month'; refresh();"
@@ -53,9 +59,9 @@ if [ -n "${TELAS:-}" ]; then
   xcrun simctl ui "$SIM" appearance light
   xcrun simctl terminate "$SIM" "$ID" 2>/dev/null || true
   TELA=ok
-  TEST_RUNNER_CAPTURAS="$PWD/capturas" xcodebuild test-without-building -project ios/App/App.xcodeproj -scheme App -destination "id=$SIM" \
+  [ -n "$SO" ] || TEST_RUNNER_CAPTURAS="$PWD/capturas" xcodebuild test-without-building -project ios/App/App.xcodeproj -scheme App -destination "id=$SIM" \
     -derivedDataPath ios/App/build -only-testing:Tela/NavegacaoTests > capturas/tela.log 2>&1 || TELA=falhou
-  grep -aE "Test Case|error:" capturas/tela.log | cut -c1-300 || true
+  grep -aE "Test Case|error:" capturas/tela.log 2>/dev/null | cut -c1-300 || true
   xcrun simctl shutdown "$SIM"
   ! grep -aq 'TESTE erro' capturas/*.log && [ "$TELA" = ok ]
   exit
